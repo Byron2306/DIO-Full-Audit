@@ -124,6 +124,15 @@ ITEM_AMENDMENTS: dict[int, dict[str, dict[str, Any]]] = {
             {"point": "States the number of full bags and any tops left, consistently with the calculation.", "marks": 1},
         ],
     },
+    "1.5": {
+        "prompt": "1.5 Name one 2-D shape with four straight sides. State how many straight sides it has. Give one object with a flat face of that shape, and say which is 2-D and which is 3-D. [4]",
+        "memo": [
+            {"point": "Names a square or rectangle.", "marks": 1},
+            {"point": "States that the chosen shape has four straight sides.", "marks": 1},
+            {"point": "Gives a plausible object with a flat face in the named shape, such as a rectangular book cover or square tile.", "marks": 1},
+            {"point": "Identifies the named shape as flat/2-D and the object as a solid/3-D object.", "marks": 1},
+        ],
+    },
 },
 4: {
     "1.2": {
@@ -378,7 +387,69 @@ ITEM_AMENDMENTS: dict[int, dict[str, dict[str, Any]]] = {
     "1.2": {"prompt": "1.2 Identify the two environmental choices in the club's plan and explain the purpose of each. [9]"},
 },
 12: {
-    "1.1": {"prompt": "1.1 Identify one micro and one market factor from the case. Then name a plausible macro-environment factor businesses may face; the case does not specify one. Classify each factor and justify your classifications. [8]"},
+    "title": "Business environments and responsible management",
+    "exam_title": "Focused Grade 12 Business Studies Examination: Responsible Growth",
+    "duration_minutes": 60,
+    "scope_note": "50-mark focused examination on selected Grade 12 CAPS topics; this is not a full Grade 12 CAPS examination.",
+    "stimulus": "Koru Foods is a small company that makes dried fruit snacks. It buys fruit from nearby farmers and sells packets to local shops. A large supermarket has offered to stock the product if Koru can supply larger, consistent orders. The owners are considering a new drying machine. They must compare its cost with expected sales, train workers to use it safely, and check that packaging gives accurate ingredient information. The current recipe for one snack lists mango and added sugar, but a draft packet label says '100% mango — no added sugar'. The owners have not yet checked whether the draft matches the recipe or applicable labelling requirements. A community group has also asked whether Koru can donate snacks to a youth event. The owners want the business to grow while maintaining product quality and fair relationships with workers and suppliers.",
+    "1.1": {
+        "prompt": "1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. Using the stated recipe and draft label, explain how the Act's trade-description rule applies, identify one check to complete before printing, and explain one possible effect of a misleading description. [8]",
+        "memo": [
+            {"point": "Identifies the Consumer Protection Act as relevant legislation and classifies legislation as an external macro-environment influence.", "marks": 1},
+            {"point": "Explains that the Act prohibits applying a trade description that is likely to mislead consumers.", "marks": 1},
+            {"point": "Uses the stated recipe evidence: mango and added sugar.", "marks": 1},
+            {"point": "Uses the draft label evidence: '100% mango — no added sugar'.", "marks": 1},
+            {"point": "Explains that the stated recipe and draft claim appear inconsistent and could mislead consumers about the ingredients.", "marks": 1},
+            {"point": "Identifies a pre-print check against the current recipe or production record and applicable labelling requirements.", "marks": 1},
+            {"point": "Explains one possible consumer or business effect, such as an uninformed choice, complaint, loss of trust or legal risk.", "marks": 1},
+            {"point": "Limits the conclusion appropriately: the actual recipe, final label and applicable requirements must be verified before deciding whether the description is unlawful.", "marks": 1},
+        ],
+    },
+    "1.3": {
+        "memo": [
+            {"point": "States ingredient information should be accurate.", "marks": 1},
+            {"point": "Links accuracy to informed customer choice or safety.", "marks": 1},
+            {"point": "States that the label should be checked against applicable requirements before printing.", "marks": 1},
+            {"point": "Identifies nearby farmers as suppliers.", "marks": 1},
+            {"point": "Explains that fair supplier relationships support reliable sourcing.", "marks": 1},
+            {"point": "Links reliable sourcing to product consistency.", "marks": 1},
+            {"point": "Identifies a fair-trading practice, such as agreeing quantities, quality, price or payment terms.", "marks": 1},
+            {"point": "Shows that responsible conduct affects trust.", "marks": 1},
+            {"point": "Uses case evidence.", "marks": 1},
+            {"point": "Connects accurate information or fair supplier terms to a business outcome such as customer trust, reliable supply or consistent quality.", "marks": 1},
+        ],
+    },
+    "1.4": {
+        "memo": [
+            {"point": "Identifies access to a larger sales channel as an opportunity.", "marks": 1},
+            {"point": "Links opportunity to potential growth.", "marks": 1},
+            {"point": "Identifies risk of being unable to meet larger orders.", "marks": 1},
+            {"point": "Identifies a quality-consistency risk.", "marks": 1},
+            {"point": "Considers the machine cost or cash-flow risk.", "marks": 1},
+            {"point": "Explains one risk using case evidence.", "marks": 1},
+            {"point": "Explains a second risk distinctly.", "marks": 1},
+            {"point": "States information needed before deciding.", "marks": 1},
+            {"point": "Explains that higher sales do not establish profit until expected order value is compared with costs.", "marks": 1},
+            {"point": "Balances opportunity and risk.", "marks": 1},
+            {"point": "Gives a supported conclusion.", "marks": 1},
+        ],
+    },
+    "1.5": {
+        "memo": [
+            {"point": "Makes a clear recommendation.", "marks": 1},
+            {"point": "Uses the larger-order requirement as evidence.", "marks": 1},
+            {"point": "Uses the need for consistent quality as evidence.", "marks": 1},
+            {"point": "Considers machine cost or capacity.", "marks": 1},
+            {"point": "Names a first practical condition.", "marks": 1},
+            {"point": "Names a second distinct condition.", "marks": 1},
+            {"point": "Includes worker training/safety or supplier readiness.", "marks": 1},
+            {"point": "Includes accurate ingredient packaging.", "marks": 1},
+            {"point": "Explains how conditions reduce risk.", "marks": 1},
+            {"point": "Considers stakeholder relationships.", "marks": 1},
+            {"point": "Names a measurable trigger for scaling up, such as a successful trial order or confirmed production capacity.", "marks": 1},
+            {"point": "Presents a logically supported conclusion.", "marks": 1},
+        ],
+    },
 },
 }
 
@@ -386,7 +457,7 @@ ITEM_AMENDMENTS: dict[int, dict[str, dict[str, Any]]] = {
 def apply_item_amendments(grade: int, source: dict[str, Any]) -> dict[str, Any]:
     data = copy.deepcopy(source)
     amendments = copy.deepcopy(ITEM_AMENDMENTS.get(grade, {}))
-    for top_level in ("title", "stimulus", "questions", "data_table"):
+    for top_level in ("title", "stimulus", "questions", "data_table", "exam_title", "duration_minutes", "scope_note"):
         if top_level in amendments:
             data[top_level] = amendments.pop(top_level)
     by_number = {f"1.{index}": item for index, item in enumerate(data.get("questions") or [], 1)}
@@ -458,7 +529,9 @@ def main() -> int:
         section={'title':'Assessment','instructions':section_instructions,'stimulus':data['stimulus'],'questions':questions}
         if data.get('data_table'):
             section['data_table']=data['data_table']
-        pack={'exam_title':f"Grade {grade} {display}: {data['title']}",'subject':display,'grade':grade,'duration_minutes':DURATIONS[grade],'total_marks':sum(marks),'student_instructions':instructions,'sections':[section]}
+        pack={'exam_title':data.get('exam_title') or f"Grade {grade} {display}: {data['title']}",'subject':display,'grade':grade,'duration_minutes':data.get('duration_minutes',DURATIONS[grade]),'total_marks':sum(marks),'student_instructions':instructions,'sections':[section]}
+        if data.get('scope_note'):
+            pack['scope_note']=data['scope_note']
         if grade in {1, 2, 3, 11}:
             pack['compact_memo_layout'] = True
         errors=validate(pack,grade)

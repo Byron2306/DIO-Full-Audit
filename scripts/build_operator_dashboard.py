@@ -537,6 +537,13 @@ def collect_mail_intents(root: Path) -> list[dict[str, Any]]:
                 "approval": (intent.get("approval") or {}).get("state"),
                 "send_state": intent.get("send_state"),
                 "provider_draft_ready": bool(intent.get("provider_draft_id")),
+                "brevo_review_ready": bool(
+                    (intent.get("brevo_review") or {}).get("content_sha256")
+                ),
+                "brevo_submission_state": (
+                    (intent.get("brevo_submission") or {}).get("state")
+                    or "not_submitted"
+                ),
                 "provider_draft_id": intent.get("provider_draft_id"),
                 "job_id": intent.get("job_id"),
                 "lead_id": intent.get("lead_id"),
@@ -1201,43 +1208,206 @@ def synthetic_activity(jobs: list[dict[str, Any]], campaigns: list[dict[str, Any
 
 
 def collect_vesper_customer_intakes(root: Path | None = None, limit: int = 80) -> dict[str, Any]:
-    """Read a privacy-bounded operator projection of canonical Vesper sessions."""
-    session_root = (root or state_base(ROOT) / "vesper" / "web_chat").expanduser().resolve()
-    paths = sorted(session_root.glob("VWC-*/SESSION.json"), key=lambda item: item.stat().st_mtime, reverse=True)[:limit] if session_root.is_dir() else []
+    """Join web-chat sessions to canonical cases so the order desk shows live scope and quote state."""
+    from presence_core.customer_cases import list_cases
+
+    base = (root or state_base(ROOT)).expanduser().resolve()
+    session_root = base / "vesper" / "web_chat"
+    presence_root = base / "presence"
+    sessions: dict[str, dict[str, Any]] = {}
+    if session_root.is_dir():
+        paths = sorted(session_root.glob("VWC-*/SESSION.json"), key=lambda item: item.stat().st_mtime, reverse=True)
+        for path in paths:
+            try:
+                session = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if session.get("schema") != "dio.vesper.web_chat.session.v1":
+                continue
+            case_id = str(session.get("canonical_case_id") or "").strip()
+            if case_id and case_id not in sessions:
+                sessions[case_id] = session
+
+    cases = list_cases(presence_root, limit=max(limit * 4, 320))
     rows: list[dict[str, Any]] = []
-    for path in paths:
-        try:
-            session = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+    seen_cases: set[str] = set()
+    for case in cases:
+        case_id = str(case.get("case_id") or "").strip()
+        session = sessions.get(case_id, {})
+        channel_origins = {str(value).casefold() for value in case.get("channel_origins") or []}
+        if not session and not channel_origins.intersection({"webchat", "web_chat", "web-chat"}):
             continue
-        if session.get("schema") != "dio.vesper.web_chat.session.v1":
-            continue
+        seen_cases.add(case_id)
         route = session.get("route") or {}
         handoff = session.get("handoff") or {}
         customer_messages = [item for item in session.get("messages") or [] if item.get("role") == "customer"]
         last = customer_messages[-1] if customer_messages else {}
         contact = session.get("contact") or {}
+        contact_email = str(case.get("contact_email") or "")
+        if not contact_email:
+            contact_email = str(contact.get("email") or "")
+        scope = case.get("scope_receipt") or {}
+        intake = case.get("intake") or {}
+        requirement = intake.get("requirement") or {}
+        provided = intake.get("provided_inputs") or {}
+        commercial = case.get("commercial") or {}
+        quote_request = commercial.get("quote_request") or {}
+        quote_result = commercial.get("quote_result") or {}
+        quote = quote_result.get("quote") or {}
+        pricing_band: dict[str, Any] = {}
+        pricing_band_state = "UNAVAILABLE"
+        if quote_request:
+            try:
+                from presence_core.intake_scope_quote import _product, operator_quote_amount_bounds
+
+                product_record = _product(ROOT, str(case.get("product_id") or ""))
+                pricing_band = operator_quote_amount_bounds(case, product_record, quote_request)
+                pricing_band_state = "GOVERNED_REFERENCE_BAND_NOT_A_QUOTE"
+            except (OSError, RuntimeError, ValueError, TypeError) as exc:
+                pricing_band_state = f"REVIEW_REQUIRED: {exc}"
+        customer_acceptance = commercial.get("customer_acceptance") or {}
+        final_order = case.get("final_order") or {}
+        sample_review = case.get("sample_review") or {}
+        attachments = [row for row in case.get("attachments") or [] if isinstance(row, dict)]
+        attachment_groups: dict[str, dict[str, Any]] = {}
+        for attachment in attachments:
+            fingerprint = str(attachment.get("sha256") or attachment.get("attachment_id") or "unknown")
+            group = attachment_groups.setdefault(fingerprint, {
+                "attachment_id": str(attachment.get("attachment_id") or ""),
+                "attachment_ids": [],
+                "file_name": str(attachment.get("original_file_name") or ""),
+                "sha256": str(attachment.get("sha256") or ""),
+                "state": str(attachment.get("state") or "quarantined"),
+                "review_state": str(attachment.get("review_state") or "ATTACHMENT_QUARANTINED"),
+                "safe_to_parse": attachment.get("safe_to_parse") is True,
+                "duplicate_count": 0,
+            })
+            group["attachment_ids"].append(str(attachment.get("attachment_id") or ""))
+            group["duplicate_count"] += 1
+        observed_quantities: dict[str, dict[str, Any]] = {}
+        customer_scope = (case.get("scope") or {}).get("customer_stated") or {}
+        for observation in customer_scope.get("observations") or []:
+            for quantity in observation.get("quantities") or []:
+                if isinstance(quantity, dict):
+                    key = f"{quantity.get('value')}:{quantity.get('unit')}:{quantity.get('qualifier')}"
+                    observed_quantities.setdefault(key, {k: quantity.get(k) for k in ("value", "unit", "qualifier")})
+        quote_state = str(commercial.get("quote_state") or "not_requested")
+        quote_request_id = str(quote_request.get("quote_request_id") or "")
+        missing_inputs = list(requirement.get("missing_input_ids") or [])
+        if customer_acceptance.get("accepted_at") and final_order.get("order_id") and commercial.get("invoice_return_state") == "PRESENTED_IN_BOUND_WEBCHAT":
+            next_step = "Invoice issued and returned in Vesper chat; awaiting payment evidence"
+        elif customer_acceptance.get("accepted_at") and final_order.get("order_id") and commercial.get("invoice_state") == "awaiting_billing_details":
+            next_step = "Collect customer billing name in Vesper chat; invoice returns automatically under BUSINESS invoice authority"
+        elif customer_acceptance.get("accepted_at") and final_order.get("order_id"):
+            next_step = "Exact quote accepted; automatic invoice issuance checks BUSINESS authority and billing details"
+        elif quote.get("quote_id"):
+            next_step = "Customer review and explicit acceptance of issued quotation"
+        elif quote_request_id:
+            if attachments and sample_review.get("review_completed") is True:
+                next_step = "Sample review complete; operator must approve price and payment terms. Exact quote acceptance then triggers automatic invoice return in Vesper chat."
+            elif attachments:
+                next_step = "Operator sample custody/complexity and pricing review; exact quote acceptance then triggers automatic invoice return in Vesper chat."
+            else:
+                next_step = "Operator pricing review; exact quote acceptance then triggers automatic invoice return in Vesper chat."
+        elif missing_inputs:
+            next_step = "Collect only the missing order fields: " + ", ".join(map(str, missing_inputs))
+        else:
+            next_step = "Assess saved scope and prepare quote request"
         rows.append({
-            "conversation_id": str(session.get("conversation_id") or path.parent.name),
-            "created_at": str(session.get("created_at") or ""),
-            "updated_at": str(session.get("updated_at") or ""),
-            "surface": str(session.get("surface") or ""),
-            "contact": {key: str(contact.get(key) or "") for key in ("name", "email", "organisation")},
-            "route_state": str(route.get("state") or "UNRESOLVED"),
-            "incarnation": str(route.get("incarnation") or session.get("incarnation_hint") or ""),
-            "handoff_state": str(handoff.get("state") or "NOT_READY"),
-            "canonical_case_id": str(session.get("canonical_case_id") or ""),
-            "request_preview": str(last.get("text") or "")[:360],
+            "conversation_id": str(session.get("conversation_id") or ""),
+            "canonical_conversation_id": str((case.get("conversation_ids") or [""])[-1] or ""),
+            "created_at": str(case.get("created_at") or session.get("created_at") or ""),
+            "updated_at": str(case.get("updated_at") or session.get("updated_at") or ""),
+            "surface": str(session.get("surface") or "webchat"),
+            "contact": {"name": str(contact.get("name") or ""), "email": contact_email, "organisation": str(contact.get("organisation") or "")},
+            "route_state": str(route.get("state") or ("RESOLVED" if case.get("product_id") else "UNRESOLVED")),
+            "incarnation": str(case.get("product_id") or route.get("incarnation") or session.get("incarnation_hint") or ""),
+            "handoff_state": str(handoff.get("state") or "NEEDS_OPERATOR_REVIEW"),
+            "canonical_case_id": case_id,
+            "request_preview": str(last.get("text") or case.get("requested_outcome") or "")[:360],
             "intake_context": dict(last.get("intake_context") or {}),
-            "attachment_count": len(last.get("attachment_ids") or []),
+            "attachment_count": len(attachments),
+            "attachments": list(attachment_groups.values()),
+            "scope": {
+                "state": str(scope.get("state") or "MISSING"),
+                "quantity": scope.get("scope_quantity"),
+                "unit": str(scope.get("primary_scope_unit") or ""),
+                "buyer_class": str(scope.get("buyer_class") or ""),
+                "requested_outcome": str(scope.get("requested_outcome") or case.get("requested_outcome") or provided.get("requested_outcome") or ""),
+                "customer_stated_quantities": list(observed_quantities.values()),
+                "requested_formats": [item for observation in customer_scope.get("observations") or [] for item in observation.get("requested_formats") or []],
+                "exclusions": list(dict.fromkeys(str(item.get("item")) for observation in customer_scope.get("observations") or [] for item in observation.get("exclusions") or [] if item.get("item"))),
+                "deadline_statements": list(dict.fromkeys(str(item.get("statement")) for observation in customer_scope.get("observations") or [] for item in observation.get("deadline_statements") or [] if item.get("statement"))),
+            },
+            "quote": {
+                "quote_request_id": quote_request_id,
+                "quote_id": str(quote.get("quote_id") or commercial.get("quote_id") or ""),
+                "state": quote_state,
+                "amount": quote.get("amount", commercial.get("amount")),
+                "currency": str(quote.get("currency") or commercial.get("currency") or "ZAR"),
+                "pricing_band": pricing_band,
+                "pricing_band_state": pricing_band_state,
+                "valid_until": str(quote.get("valid_until") or ""),
+                "reason": str(quote_result.get("reason") or ""),
+                "presentation_authority": quote.get("presentation_authority") is True,
+            },
+            "sample_review": {
+                "state": str(sample_review.get("state") or ("ATTACHMENT_QUARANTINED" if attachments else "NO_SAMPLE")),
+                "review_completed": sample_review.get("review_completed") is True,
+                "approved": sample_review.get("approved") is True,
+                "reviewed_at": str(sample_review.get("reviewed_at") or ""),
+                "reviewed_by": str(sample_review.get("reviewed_by") or ""),
+                "review_note": str(sample_review.get("review_note") or ""),
+                "findings": dict(sample_review.get("findings") or {}),
+                "clamav_scan": dict(sample_review.get("clamav_scan") or {}),
+                "quarantine_cleared": sample_review.get("quarantine_cleared") is True,
+            },
+            "order_state": str(case.get("stage") or "NEW_LEAD"),
+            "order_ids": [str(value) for value in case.get("order_ids") or []],
+            "final_order": {
+                "order_id": str(final_order.get("order_id") or ""),
+                "state": str(final_order.get("state") or ""),
+                "accepted_quote_id": str(final_order.get("accepted_quote_id") or ""),
+                "customer_acceptance_state": str(customer_acceptance.get("state") or "NOT_ACCEPTED"),
+            },
+            "invoice": {
+                "invoice_id": str(commercial.get("invoice_id") or ""),
+                "state": str(commercial.get("invoice_state") or "not_created"),
+                "return_state": str(commercial.get("invoice_return_state") or ""),
+            },
+            "missing_input_ids": missing_inputs,
+            "next_step": next_step,
             "human_gate": str(session.get("human_gate") or "NEEDS_YOU"),
-            "external_effects": bool(session.get("external_effects", False)),
+            "external_effects": commercial.get("invoice_return_state") == "PRESENTED_IN_BOUND_WEBCHAT",
         })
+
+    # A malformed or partially linked web session must still remain visible while
+    # canonical cases are the source of truth for all session-linked order fields.
+    if session_root.is_dir():
+        for path in sorted(session_root.glob("VWC-*/SESSION.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+            if len(rows) >= limit:
+                break
+            try:
+                session = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if session.get("schema") != "dio.vesper.web_chat.session.v1" or session.get("canonical_case_id") in seen_cases:
+                continue
+            route = session.get("route") or {}
+            handoff = session.get("handoff") or {}
+            customer_messages = [item for item in session.get("messages") or [] if item.get("role") == "customer"]
+            last = customer_messages[-1] if customer_messages else {}
+            contact = session.get("contact") or {}
+            rows.append({"conversation_id": str(session.get("conversation_id") or path.parent.name), "canonical_conversation_id": str(session.get("canonical_conversation_id") or ""), "created_at": str(session.get("created_at") or ""), "updated_at": str(session.get("updated_at") or ""), "surface": str(session.get("surface") or ""), "contact": {key: str(contact.get(key) or "") for key in ("name", "email", "organisation")}, "route_state": str(route.get("state") or "UNRESOLVED"), "incarnation": str(route.get("incarnation") or session.get("incarnation_hint") or ""), "handoff_state": str(handoff.get("state") or "NOT_READY"), "canonical_case_id": str(session.get("canonical_case_id") or ""), "request_preview": str(last.get("text") or "")[:360], "intake_context": dict(last.get("intake_context") or {}), "attachment_count": len(last.get("attachment_ids") or []), "attachments": [], "scope": {}, "quote": {}, "sample_review": {}, "order_state": "CASE_NOT_LINKED", "order_ids": [], "final_order": {}, "missing_input_ids": [], "next_step": "Reconcile web session to a canonical customer case", "human_gate": str(session.get("human_gate") or "NEEDS_YOU"), "external_effects": False})
+
+    rows.sort(key=lambda row: (str(row.get("updated_at") or ""), str(row.get("canonical_case_id") or "")), reverse=True)
+    rows = rows[:limit]
     return {
         "schema": "dio.vesper.customer_intakes.dashboard.v1",
-        "total_sessions_seen": len(paths),
-        "open_count": sum(row["handoff_state"] != "READY_FOR_PRODUCT_EXECUTION" for row in rows),
-        "ready_for_handoff_count": sum(row["handoff_state"] == "READY_FOR_PRODUCT_EXECUTION" for row in rows),
+        "total_sessions_seen": len(sessions),
+        "total_canonical_web_cases": len([case for case in cases if str(case.get("case_id") or "") in seen_cases]),
+        "open_count": sum(row["order_state"] not in {"CLOSED", "DELIVERED"} for row in rows),
+        "ready_for_handoff_count": sum(bool(row["quote"].get("quote_id") and row["quote"].get("presentation_authority")) for row in rows),
         "needs_clarification_count": sum(row["route_state"] != "RESOLVED" for row in rows),
         "recent": rows,
     }

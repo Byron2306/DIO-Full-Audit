@@ -62,6 +62,20 @@ class MS10MarketCommandHandler(Handler):
     def do_GET(self) -> None:
         route = urlsplit(self.path).path
         load_secret_env(overwrite=False)
+        # DIO_COMMERCIAL_DECISIONS_IN_PLACE_V3
+        # DIO_COMMERCIAL_RESEARCH_IN_PLACE_V2: validated, read-only projection.
+        if route == "/api/market/commercial-opportunities":
+            from market_command.commercial_opportunity_read import load_projection, client_projection
+            projection = ROOT / "state/market_command/commercial_research/COMMERCIAL_OPPORTUNITIES.json"
+            import json
+            try:
+                verified = load_projection(projection)
+                from market_command.commercial_decision_layer import interpret
+                self.send_json(interpret(client_projection(verified)))
+            except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+                # No derived claims on invalid or missing evidence.
+                self.send_json({"state":"UNAVAILABLE", "reason":"COMMERCIAL_RESEARCH_EVIDENCE_UNAVAILABLE", "release":"REFUSE", "external_effects":False}, 503)
+            return
         if route == "/api/market/products":
             self.send_json(self._product_choices())
             return

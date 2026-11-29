@@ -23,8 +23,38 @@
     const src=make('button',{type:'button',id:'masterUseAsSource',style:'padding:8px'},'Use selected as source (img2img)');
     const pose=make('button',{type:'button',id:'masterUseAsPose',style:'padding:8px'},'Use selected as pose reference');
     const clear=make('button',{type:'button',id:'masterClearImageSelection',style:'padding:8px'},'Clear selection');
-    buttons.append(src,pose,clear);
-    controls.append(choice,buttons);
+    // PICTORA_MASTER_PAIR_V5: independent pose and identity masters.
+    const pairStatus=make('p',{'aria-live':'polite'});
+    const poseMaster=make('button',{type:'button'},'Set selected as Pose master');
+    const identityMaster=make('button',{type:'button'},'Set selected as FaceID master');
+    const clearPair=make('button',{type:'button'},'Clear Pose + Identity');
+    const picked={pose:null,identity:null};
+    function showPair(){
+      window.__pictoraMasterPairV5 = picked.pose || picked.identity ?
+        {pose:picked.pose && {id:picked.pose.id,sha256:picked.pose.sha256},
+         identity:picked.identity && {id:picked.identity.id,sha256:picked.identity.sha256}} : null;
+      const ready=window.__pictoraMasterPairV5Available?.();
+      pairStatus.textContent = 'Pose: '+(picked.pose?.relative_path || 'none')+
+        ' · FaceID: '+(picked.identity?.relative_path || 'none')+
+        (!picked.pose && !picked.identity ? ' · Pair off.' :
+          !picked.pose || !picked.identity ? ' · Both selections are required to render.' :
+          !ready ? ' · Render blocked: switch to Generate with an OpenPose + FaceID compatible checkpoint.' :
+          ' · Both selected. Server verifies original hashes and sampler links at render time.');
+    }
+    function pick(role){
+      if(!selected){choice.textContent='Select a gallery thumbnail first.';return;}
+      picked[role]=selected;
+      showPair();
+    }
+    poseMaster.onclick=()=>pick('pose');
+    identityMaster.onclick=()=>pick('identity');
+    clearPair.onclick=()=>{picked.pose=null;picked.identity=null;showPair();};
+    window.addEventListener('pictora-reference-support',showPair);
+    $('studioMode')?.addEventListener('change',showPair);
+    $('studioCheckpoint')?.addEventListener('change',showPair);
+    showPair();
+    buttons.append(src,pose,clear,poseMaster,identityMaster,clearPair);
+    controls.append(choice,buttons,pairStatus);
     // Insert after gallery so the selected thumbnail and its controls stay together.
     gallery.after(controls);
     let selected=null;
@@ -44,6 +74,7 @@
     async function bind(role) {
       if(!selected){choice.textContent='Select a thumbnail before binding an image.';return;}
       // Native Pictora input handles are exposed by the narrowly scoped studio.js hook.
+      const asset=selected;
       const input=window.__pictoraMasterImageInputsV4?.[role];
       if(!(input instanceof HTMLInputElement)||input.type!=='file'){
         choice.textContent='REFUSE: Image input not found. No render settings changed.';return;
@@ -60,14 +91,15 @@
       src.disabled=true;pose.disabled=true;
       choice.textContent='Verifying master image before attaching…';
       try {
-        const response=await fetch('/api/studio/master-library/source/'+selected.id,{cache:'no-store'});
+        const response=await fetch('/api/studio/master-library/source/'+asset.id,{cache:'no-store'});
         if(!response.ok) throw Error('Server refused master: HTTP '+response.status);
         const bytes=await response.arrayBuffer();
-        const expected=selected.sha256;
+        const expected=asset.sha256;
         if(!window.crypto?.subtle) throw Error('Browser cannot verify SHA-256; use localhost / SSH tunnel.');
         const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('');
         if(actual!==expected) throw Error('Master SHA256 mismatch; no image attached');
-        const filename=selected.relative_path.split('/').pop();
+        if(selected!==asset || (role==='pose' && input.disabled)) throw Error('Selection or checkpoint changed while loading');
+        const filename=asset.relative_path.split('/').pop();
         const mime=response.headers.get('Content-Type')||'image/png';
         const transfer=new DataTransfer();
         transfer.items.add(new File([bytes],filename,{type:mime}));
@@ -82,7 +114,7 @@
         input.files=transfer.files;
         input.dispatchEvent(new Event('change',{bubbles:true}));
         window.__pictoraMasterImageSelectionName=filename;
-        window.__pictoraMasterImageSelection={id:selected.id,sha256:expected,role,provenance:'verified_file_input_sha256'};
+        window.__pictoraMasterImageSelection={id:asset.id,sha256:expected,role,provenance:'verified_file_input_sha256'};
         choice.textContent=`Attached ${filename} to ${role==='source'?'img2img source':'pose reference'} · verified SHA256 ${expected}. Review mode, denoise, prompt and rights before rendering.`;
         status.textContent=`Image control input attached: ${filename}. This is no longer text-only. Original remains immutable.`;
       } catch(err){choice.textContent='REFUSE image binding: '+err.message;}

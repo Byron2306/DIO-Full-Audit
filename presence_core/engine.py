@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import re
+from copy import deepcopy
 from pathlib import Path
 from .config import state_path
 from typing import Any
@@ -348,6 +349,7 @@ def _bind_live_customer_case(
                 "mime_type": candidate.get("mime_type"),
                 "safe_to_parse": False,
                 "safe_to_execute": False,
+                "clamav_scan": deepcopy(candidate.get("clamav_scan") or {}),
             }
         )
 
@@ -361,9 +363,37 @@ def _bind_live_customer_case(
         and str(row.get("review_state") or "ATTACHMENT_QUARANTINED") != "SAMPLE_REVIEW_APPROVED"
     ]
     if quarantined_ids:
+        quarantined_scans = [
+            {
+                "attachment_id": str(row.get("attachment_id") or ""),
+                "sha256": str(row.get("sha256") or ""),
+                "result": str((row.get("clamav_scan") or {}).get("result") or "UNAVAILABLE"),
+                "signature_version": str((row.get("clamav_scan") or {}).get("signature_version") or ""),
+            }
+            for row in attachments
+            if str(row.get("attachment_id") or "") in set(quarantined_ids)
+        ]
         patch["sample_review"] = {
             "state": "ATTACHMENT_QUARANTINED",
             "attachment_ids": quarantined_ids,
+            "clamav_scan": {
+                "state": (
+                    "NO_DETECTION"
+                    if quarantined_scans and all(item["result"] == "NO_DETECTION" for item in quarantined_scans)
+                    else "DETECTION" if any(item["result"] == "DETECTION" for item in quarantined_scans)
+                    else "UNAVAILABLE"
+                ),
+                "result": (
+                    "NO_DETECTION"
+                    if quarantined_scans and all(item["result"] == "NO_DETECTION" for item in quarantined_scans)
+                    else "DETECTION" if any(item["result"] == "DETECTION" for item in quarantined_scans)
+                    else "UNAVAILABLE"
+                ),
+                "attachment_scans": quarantined_scans,
+                "quarantine_cleared": False,
+                "safe_to_parse": False,
+                "safe_to_execute": False,
+            },
             "operator_review_required": True,
             "review_completed": False,
             "approved": False,
@@ -836,7 +866,7 @@ def _case_scope_progress_reply(
     if attachments:
         upload_note = " Use the + Attach Files control to submit a file; this web intake accepts one attachment per message. Your sample is already recorded, so do not upload it again. Upload the remaining batch after you review and accept the written quotation."
     return (
-        f"I confirm the attachment is recorded against case {case_id} in quarantine; I have not inspected its contents."
+        ("The case contains attachment records pending independent custody verification. " if attachments else "")
         + reference_note + scope_note + review + outstanding + " " + next_step + upload_note
     )
 
@@ -916,7 +946,7 @@ def _reply(decision:dict[str,Any],role:str,summary=None,needs=None,intake=None,s
         suffix=f" I also quarantined attachment {attachment['attachment_id']} for human review; it has not been opened or parsed." if attachment else ''
         if role=='operator':
             return (f"Operator intake captured for {product.upper()} as {intake['intake_id']}; it is in human review. No charge, fulfilment start, or delivery commitment exists yet.{suffix}"),f"intake={intake['intake_id']}; state=pending_operator_review; role=operator"
-        return f"I’ve captured this as a {product.upper()} intake ({intake['intake_id']}) and placed it in human review. I haven’t charged you, started fulfilment, or promised a delivery time yet.{suffix}",f"intake={intake['intake_id']}; state=pending_operator_review"
+        return f"I’ve captured your request as an intake ({intake['intake_id']}) and placed it in human review. I haven’t charged you, started fulfilment, or promised a delivery time yet.{suffix}",f"intake={intake['intake_id']}; state=pending_operator_review"
     if intent=='attachment_received' and attachment:
         if role=='operator':
             return (f"Operator rail: received {attachment['original_file_name']} and quarantined it as {attachment['attachment_id']}. Nothing has been opened, parsed, processed, or trusted yet."),f"attachment={attachment['attachment_id']}; state=quarantined; attachment_processed=false; role=operator"
@@ -1717,11 +1747,36 @@ def process_envelope(envelope:dict[str,Any],dio_root:Path,cfg:dict[str,Any], *, 
         canonical_name = str(customer_case.get('product_id') or '')
         if canonical_name:
             intake_profile = compile_product_journey_binding(dio_root, canonical_name)['intake_profile']
-        if not buyer_scope_pricing and (decision['intent'] == 'intake_request' or buyer_scope_followup) and intake is None and intake_profile:
+        if (
+            not buyer_scope_pricing
+            and intake_profile
+            and (
+                (
+                    (decision['intent'] == 'intake_request'
+                     or buyer_scope_followup)
+                    and intake is None
+                )
+                or (
+                    not attachment_record
+                    and not quarantined_attachments
+                    and re.search(
+                        r"\b(?:what do you need|what information|what details|nonprofit|non-profit|npo|ngo)\b",
+                        text, re.I,
+                    )
+                )
+            )
+        ):
             # A model advisory is not intake acceptance. A resolved canonical
             # case must not fall through to the legacy "unknown product" reply.
             fallback = _case_intake_reply(canonical_name, intake_profile, customer_case,
-                                          buyer_context_refined=semantic_continuity.get('speech_act') == 'BUYER_SCOPE_REFINEMENT')
+                                          buyer_context_refined=(
+                semantic_continuity.get('speech_act')
+                == 'BUYER_SCOPE_REFINEMENT'
+                or bool(re.search(
+                    r"\b(?:nonprofit|non-profit|npo|ngo)\b",
+                    text, re.I,
+                ))
+            ))
             journey_intake_reply_applied = True
             facts += '\nCANONICAL_JOURNEY=' + json.dumps(journey_view, sort_keys=True)
             facts += '\nINTAKE_REQUIREMENTS=' + json.dumps(intake_profile, sort_keys=True)

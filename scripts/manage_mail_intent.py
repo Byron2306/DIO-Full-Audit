@@ -179,6 +179,8 @@ def create_intent_from_payload(source: dict[str, Any], intent_dir: Path, event_l
         "lead_id": source.get("lead_id"),
         "order_id": source.get("order_id"),
         "job_id": source.get("job_id"),
+        "case_id": source.get("case_id"),
+        "quote_id": source.get("quote_id"),
         "campaign_id": source.get("campaign_id"),
         "conversation_id": source.get("conversation_id"),
         "source_message_id": source.get("source_message_id"),
@@ -220,7 +222,7 @@ def create_intent(spec_path: Path, intent_dir: Path, event_log: Path) -> dict[st
 def approve_intent(intent_id: str, intent_dir: Path, event_log: Path, ttl_minutes: int) -> tuple[dict[str, Any], str]:
     path = intent_path(intent_dir, intent_id)
     intent = read_json(path)
-    if intent["send_state"] in {"sent", "sending"}:
+    if intent["send_state"] in {"sent", "sending", "submission_uncertain"}:
         raise ValueError(f"Intent is already {intent['send_state']}.")
     token = secrets.token_urlsafe(32)
     approved = now()

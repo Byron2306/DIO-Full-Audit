@@ -1,0 +1,1219 @@
+"""Seed, compile and render controllable Sonoris song candidates.
+
+Genre grammars choose form and behavior. The event seeder realizes those
+behaviors as MIDI. FluidSynth/SFZ rendering is a listening sketch; human genre,
+performance, instrument-rights and release review remain separate.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import random
+import subprocess
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+import mido
+
+from products.sonoris_black_metal_governed import compile_black_metal_governed_plan
+from products.sonoris_black_metal_render_intent import compile_black_metal_render_intent
+from products.sonoris_genre_compiler import _read_catalog, compile_composition_request, genre_catalog_snapshot
+from products.sonoris_metal_patterns import metal_models, realize_metal
+from products.sonoris_physical_compiler import compile_physical_performance
+from products.sonoris_stem_renderer import mix_stems, render_stems
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_ROOT = ROOT / "media" / "sonoris" / "studio_jobs"
+SEED_ROOT = ROOT / "media" / "sonoris" / "genre_seed_library_v2"
+SF2 = Path("/usr/share/sounds/sf2/FluidR3_GM.sf2")
+GTX = Path("/home/byron/fusion-instruments/guitar/Metal-GTX/UI_METAL-GTX/Programs/Individual Patchs/SFIZZ_CLEAN/METAL-GTX_Full")
+GROWLY = Path("/home/byron/fusion-instruments/bass/Growlybass/Growlybass")
+VIRTUOSITY = Path("/home/byron/fusion-instruments/sonoris/virtuosity_drums/Programs/02-full-kit.sfz")
+FSBS = Path("/home/byron/fusion-instruments/guitar/FreePats-FSBS-dist2/EGuitarFSBS-dist2 SFZ+FLAC-20220911/EGuitarFSBS-dist2 bridge 20220911.sfz")
+FOLK_ROOT = Path("/home/byron/fusion-instruments/folk")
+MODULES = {
+    "harmony": {
+        "off": {
+            "label": "No harmony instrument",
+            "off": True,
+        },
+        "gm_clean_guitar": {"label": "GM clean guitar", "program": 27},
+        "gm_overdrive": {"label": "GM overdriven guitar", "program": 29},
+        "gm_distortion": {"label": "GM distorted guitar", "program": 30},
+        "gm_acoustic": {"label": "GM acoustic guitar", "program": 25},
+        "gm_piano": {"label": "GM grand piano", "program": 0},
+        "gm_rhodes": {"label": "GM electric piano", "program": 4},
+        "gm_synth_pad": {"label": "GM warm synth pad", "program": 89},
+        "gm_organ": {"label": "GM rock organ", "program": 18},
+        "gtx_sustain": {"label": "Metal GTX sustain SFZ", "sfz": str(GTX / "Sus_Down.sfz")},
+        "gtx_mute": {"label": "Metal GTX palm mute SFZ", "sfz": str(GTX / "Mute_Down.sfz")},
+        "fsbs_distorted": {"label": "FreePats sampled distorted guitar", "sfz": str(FSBS), "processed_source": True},
+    },
+    "bass": {
+        "off": {
+            "label": "No low-end instrument",
+            "off": True,
+        },
+        "gm_electric_bass": {"label": "GM electric bass", "program": 33},
+        "gm_acoustic_bass": {"label": "GM upright bass", "program": 32},
+        "gm_synth_bass": {"label": "GM synth bass", "program": 38},
+        "growly_clean": {"label": "Growlybass clean SFZ", "sfz": str(GROWLY / "growlybass_clean.sfz")},
+        "growly_dirty": {"label": "Growlybass dirty SFZ", "sfz": str(GROWLY / "growlybass_dirty.sfz")},
+        "growly_vicious": {"label": "Growlybass vicious SFZ", "sfz": str(GROWLY / "growlybass_vicious.sfz")},
+    },
+    "lead": {
+        "off": {"label": "No lead", "off": True},
+        "gm_synth_lead": {"label": "GM synth lead", "program": 80},
+        "gm_sax": {"label": "GM alto sax", "program": 65},
+        "gm_piano": {"label": "GM grand piano", "program": 0},
+        "gm_organ": {"label": "GM rock organ", "program": 18},
+        "gm_clean_guitar": {"label": "GM clean guitar", "program": 27},
+        "gm_distortion": {"label": "GM distorted guitar", "program": 30},
+        "gtx_sustain": {"label": "Metal GTX sampled lead", "sfz": str(GTX / "Sus_Down.sfz")},
+        "fsbs_distorted": {"label": "FreePats distorted lead", "sfz": str(FSBS), "processed_source": True},
+    },
+    "drums": {
+        "off": {
+            "label": "No percussion",
+            "off": True,
+        },
+
+        "gm_kit": {
+            "label": "FluidR3 standard drum kit",
+            "program": None,
+            "drum_program": 0,
+        },
+
+        "gm_room_kit": {
+            "label": "FluidR3 room drum kit",
+            "program": None,
+            "drum_program": 8,
+        },
+
+        "gm_power_kit": {
+            "label": "FluidR3 power drum kit",
+            "program": None,
+            "drum_program": 16,
+        },
+
+        "gm_electronic_kit": {
+            "label": "FluidR3 electronic drum machine",
+            "program": None,
+            "drum_program": 24,
+        },
+
+        "gm_808_kit": {
+            "label": "FluidR3 TR-style electronic kit",
+            "program": None,
+            "drum_program": 25,
+        },
+        "salamander": {"label": "Salamander drum SFZ", "sfz": "/home/byron/fusion-instruments/drums/Salamander/Salamander Drumkit.sfz"},
+        "virtuosity": {"label": "Virtuosity multisampled full drum kit", "sfz": str(VIRTUOSITY)},
+    },
+    "keys": {
+        "off": {"label": "No keys", "off": True},
+        "gm_organ": {"label": "FluidR3 rock organ", "program": 18},
+        "gm_synth_pad": {"label": "FluidR3 synth pad", "program": 89},
+        "gm_dark_arp": {
+            "label": "Dark distorted saw arp",
+            "program": 81,
+        },
+        "native_aggro_triple_saw": {
+            "label": "Native Aggro Triple Saw",
+            "native_renderer":
+                "dark_aggro_triple_saw",
+        },
+        "gm_choir": {"label": "FluidR3 choir", "program": 52},
+        "rock_organ_sampled": {"label": "FreePats sampled rock organ", "sfz": "/home/byron/fusion-instruments/sonoris/rock_organ/RockOrganEmulation-SFZ-20190715/RockOrganEmulation-20190715.sfz"},
+        "new_age_pad_sampled": {"label": "FreePats sampled synth pad", "sfz": "/home/byron/fusion-instruments/sonoris/new_age_pad/NewAge SFZ+FLAC-20190730/NewAge 20190730.sfz"},
+        "rhodes_sampled": {"label": "jRhodes sampled electric piano", "sfz": "/home/byron/fusion-instruments/sonoris/jlearman.jRhodes3c/jRhodes3c-looped-flac-sfz/_jRhodes-stereo-looped.sfz"},
+    },
+    "folk": {
+        "off": {"label": "No folk instrument", "off": True},
+        "bagpipe_sampled": {"label": "FreePats G bagpipe and drones", "sfz": str(FOLK_ROOT / "bagpipe/Bagpipe small SFZ+FLAC-20260806/Bagpipe small 20260806.sfz")},
+        "flute_sampled": {"label": "VSCO2 sampled transverse flute", "sfz": str(FOLK_ROOT / "vsco_flute/FluteSusVib.sfz")},
+        "recorder_sampled": {"label": "FreePats wooden recorder", "sfz": str(FOLK_ROOT / "recorder/Recorder-SFZ+FLAC-20201205/Recorder-20201205.sfz")},
+        "accordion_sampled": {"label": "FreePats button accordion", "sfz": str(FOLK_ROOT / "accordion/Button Accordion HN SFZ+FLAC-20240329/PRESET Button Accordion HN tuned.sfz")},
+    },
+}
+
+
+from products.sonoris_dark_aggro_synthwave import (
+    compile_dark_aggro_events,
+    compose_dark_aggro_blueprint,
+)
+
+
+def module_snapshot() -> dict[str, Any]:
+    return {role: {key: {"label": row["label"], "available": Path(row["sfz"]).is_file() if "sfz" in row else True if row.get("off") else SF2.is_file(),
+                          "engine": "sfizz" if "sfz" in row else "none" if row.get("off") else "fluidsynth"}
+                   for key, row in choices.items()} for role, choices in MODULES.items()}
+
+
+def _default_modules(genre: str, family: str) -> dict[str, str]:
+    if genre == "synthwave":
+        return {
+            "harmony": "gm_synth_pad",
+            "bass": "gm_synth_bass",
+            "lead": "gm_synth_lead",
+            "drums": "gm_electronic_kit",
+            "keys": "off",
+            "folk": "off",
+        }
+    if genre in {"jazz", "jazz_fusion"}: return {"harmony": "gm_rhodes", "bass": "gm_acoustic_bass", "lead": "gm_sax", "drums": "gm_kit", "keys": "off", "folk": "off"}
+    if family == "metal":
+        if genre == "black_metal": return {"harmony": "gtx_sustain", "bass": "growly_dirty", "lead": "off", "drums": "virtuosity", "keys": "off", "folk": "off"}
+        guitar = "fsbs_distorted" if genre in {"doom_metal", "glam_metal", "alternative_metal"} else "gtx_sustain"
+        keys = "rock_organ_sampled" if genre in {"power_metal", "glam_metal"} else "rhodes_sampled" if genre == "prog_metal" else "new_age_pad_sampled" if genre in {"industrial_metal", "alternative_metal", "nu_metal"} else "off"
+        folk = "bagpipe_sampled" if genre == "folk_metal" else "off"
+        lead = "off" if genre in {"industrial_metal", "nu_metal"} else "gtx_sustain"
+        bass = "growly_vicious" if genre in {"death_metal", "nu_metal", "industrial_metal"} else "growly_clean" if genre=="glam_metal" else "growly_dirty"
+        return {"harmony": guitar, "bass": bass, "lead": lead, "drums": "virtuosity", "keys": keys, "folk": folk}
+    if genre == "folk_rock": return {"harmony": "gm_acoustic", "bass": "gm_electric_bass", "lead": "gm_clean_guitar", "drums": "gm_kit", "keys": "off", "folk": "off"}
+    return {"harmony": "gm_overdrive", "bass": "gm_electric_bass", "lead": "gm_clean_guitar", "drums": "gm_kit", "keys": "off", "folk": "off"}
+
+
+def _key_pitch(center: str) -> int:
+    names = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
+    key = str(center).split("-", 1)[0].upper().replace("B♭", "A#").replace("E♭", "D#")
+    if key not in names:
+        raise ValueError("tonal_center must begin with C, C#, D, D#, E, F, F#, G, G#, A, A# or B")
+    return names[key]
+
+
+def _progression(style: str) -> list[int]:
+    return {
+        "ii_v_i": [2, 7, 0, 0], "modal_shift": [0, 5, 2, 7], "modal_drone": [0, 0, 5, 2],
+        "minor_drone": [0, 0, -2, -5], "minor_pedal": [0, 0, -5, -2],
+        "chromatic_minor": [0, -1, -5, -2], "minor_major_lift": [0, -5, 3, 7],
+        "modal_major": [0, 5, 7, 0], "major_minor_hook": [0, 5, -3, 7], "blues_rock": [0, 5, 0, 7],
+    }.get(style, [0, -5, -7, -3])
+
+
+def _event(role: str, beat: float, duration: float, pitch: int, velocity: int, gesture: str, section: int) -> dict[str, Any]:
+    return {"role": role, "beat": round(beat, 5), "duration": round(max(.05, duration), 5),
+            "pitch": max(0, min(127, int(pitch))), "velocity": max(1, min(127, int(velocity))),
+            "gesture": gesture, "section": section}
+
+
+def _seed_events(plan: Mapping[str, Any], seed: int) -> dict[str, list[dict[str, Any]]]:
+    genre = plan["grammar"]["primary"]["key"]
+    profile = _read_catalog()["profiles"][genre]
+    groove = profile.get("rhythm_topology") or ("motorik" if genre == "synthwave" else "backbeat")
+    harmony = profile.get("harmony_topology") or ("minor_drone" if genre == "black_metal" else "modal_shift")
+    variant = (plan["grammar"].get("song_type") or {}).get("key") or "drive"
+
+    if (
+        genre == "synthwave"
+        and variant == "dark_aggro"
+    ):
+        compiled = compile_dark_aggro_events(
+            seed=seed,
+            bars=int(
+                plan["musical_frame"]["bars"]
+            ),
+            tonal_center=str(
+                plan["musical_frame"][
+                    "tonal_center"
+                ]
+            ),
+        )
+
+        return compiled["events"]
+    beats_per_bar = int(plan["musical_frame"]["meter"].split("/")[0]) * 4 / int(plan["musical_frame"]["meter"].split("/")[1])
+    key = _key_pitch(plan["musical_frame"]["tonal_center"])
+    root = 36 + key
+    rng = random.Random(seed)
+    result: dict[str, list[dict[str, Any]]] = {role: [] for role in MODULES}
+    progress = _progression(harmony)
+    for section in plan["sections"]:
+        section_index = section["index"]
+        gesture = section["gesture"]
+        energy = (.64 if variant == "space" else .9 if variant == "drive" else .77)
+        if groove == "crescendo": energy = min(1, .25 + section_index / max(2, len(plan["sections"])) * .72)
+        if any(word in gesture for word in ("RELEASE", "DECAY", "AFTERGLOW", "TEXTURE")): energy *= .5
+        for bar in range(section["start_bar"], section["end_bar"]):
+            t = bar * beats_per_bar
+            chord_root = root + progress[(bar // 4) % len(progress)]
+            chord_root = max(28, min(68, chord_root))
+            beat_count = max(1, math.ceil(beats_per_bar))
+            # Kick/snare identities differ by groove; all note times stay within the meter.
+            if groove in {"blast", "thrash"}:
+                kick_offsets = [i * .5 for i in range(int(beats_per_bar * 2))]
+                snare_offsets = [i * .5 + .25 for i in range(int(beats_per_bar * 2))] if groove == "blast" else [1, min(3, beats_per_bar - .5)]
+            elif groove in {"doom", "crescendo"}:
+                kick_offsets, snare_offsets = [0], [min(2, beats_per_bar - .5)]
+            elif groove in {"gallop", "dance", "folk"}:
+                kick_offsets, snare_offsets = [0, .75, 1.5], [min(2, beats_per_bar - .5)]
+            elif groove in {"syncopated", "odd"}:
+                kick_offsets, snare_offsets = [0, min(1.5, beats_per_bar - .25)], [min(1, beats_per_bar - .25)]
+            else:
+                kick_offsets, snare_offsets = [0, min(2, beats_per_bar - .25)], [min(1, beats_per_bar - .25), min(3, beats_per_bar - .25)]
+            for offset in kick_offsets:
+                if 0 <= offset < beats_per_bar: result["drums"].append(_event("drums", t+offset, .12, 36, int(72+energy*34), gesture, section_index))
+            for offset in snare_offsets:
+                if 0 <= offset < beats_per_bar: result["drums"].append(_event("drums", t+offset, .12, 38, int(65+energy*35), gesture, section_index))
+            hats = 4 if groove in {"doom", "crescendo"} else 8 if groove not in {"blast", "thrash"} else 16
+            hat_offsets = ([beat + subdivision for beat in range(beat_count) for subdivision in (0, 2/3)]
+                           if groove == "swing" else [beats_per_bar * i / hats for i in range(hats)])
+            for i, offset in enumerate(hat_offsets):
+                if offset >= beats_per_bar: continue
+                result["drums"].append(_event("drums", t+offset, .08, 42 if groove != "swing" else 51,
+                                               int(36+energy*22+(i%2)*5), gesture, section_index))
+            # Walking bass in jazz, root/fifth locks elsewhere; space variant leaves breathing room.
+            bass_steps = beat_count if groove == "swing" else (max(1, int(beats_per_bar*2)) if groove in {"motorik", "machine", "blast", "thrash"} else 2)
+            if variant == "space": bass_steps = max(1, bass_steps // 2)
+            for i in range(bass_steps):
+                offset = beats_per_bar * i / bass_steps
+                note = chord_root - 12 + ([0, 4, 7, 9][i%4] if groove == "swing" else [0, 7, 0, 5][i%4])
+                result["bass"].append(_event("bass", t+offset, beats_per_bar/bass_steps*.8, note, int(55+energy*38), gesture, section_index))
+            # Harmony is a voiced gesture, not a hard-coded verse/chorus chord loop.
+            interval = [0, 4, 7, 10] if groove == "swing" else [0, 3, 7] if "minor" in harmony or "chromatic" in harmony else [0, 4, 7]
+            if profile["family"] == "metal": interval = [0, 7, 12]
+            if groove in {"swing", "machine", "blast", "thrash", "jangle", "backbeat", "quiet_loud", "syncopated", "gallop", "dance", "folk", "arena", "odd"}:
+                if groove == "swing":
+                    offsets = [0, min(1.5, beats_per_bar-.25), min(3, beats_per_bar-.25)]
+                elif groove == "gallop":
+                    offsets = [beat + sub for beat in range(0, beat_count, 2) for sub in (0, .5, .75)]
+                elif groove == "odd":
+                    offsets = [0, .75, 1.5, 2.5, 3.25, 4.5]
+                elif groove in {"dance", "folk"}:
+                    offsets = [0, .75, 1.5, 2.25, 3]
+                elif groove == "syncopated":
+                    offsets = [0, .75, 1.5, 2.75, 3.5]
+                else:
+                    hit_count = 8 if groove in {"blast", "thrash", "jangle"} else 4
+                    offsets = [beats_per_bar * i / hit_count for i in range(hit_count)]
+                offsets = [offset for offset in offsets if offset < beats_per_bar]
+                if variant == "space": offsets = offsets[::2]
+                for offset in offsets:
+                    for step in (interval[:2] if profile["family"] == "metal" else interval if groove == "swing" else interval[:3]):
+                        result["harmony"].append(_event("harmony", t+offset, min(.55, beats_per_bar / max(1,len(offsets))*.72), chord_root+step,
+                                                        int(49+energy*40), gesture, section_index))
+            else:
+                for step in interval:
+                    result["harmony"].append(_event("harmony", t, beats_per_bar*.82, chord_root+step,
+                                                    int(48+energy*35), gesture, section_index))
+            # Lead answers the ensemble; motif transposes by section but does not quote repertoire.
+            if bar % (2 if variant == "space" else 1) == 0 and energy > .3:
+                contour = [0, 3, 7, 5] if "minor" in harmony else [0, 4, 7, 9]
+                shift = (section_index % 3) * 2 + rng.choice([0, 0, 1])
+                for i, step in enumerate(contour):
+                    offset = beats_per_bar * i / 4
+                    result["lead"].append(_event("lead", t+offset, beats_per_bar/4*.72,
+                                                  chord_root+12+step+shift, int(45+energy*35), gesture, section_index))
+    return result
+
+
+def _physical_events(
+    physical: Mapping[str, Any],
+) -> dict[str, list[dict[str, Any]]]:
+
+    mapped = {
+        role: []
+        for role in MODULES
+    }
+
+    for source_role, target_role in (
+        ("rhythm_guitar", "harmony"),
+        ("bass", "bass"),
+        ("drums", "drums"),
+    ):
+        for row in physical["roles"].get(
+            source_role,
+            [],
+        ):
+            authored_articulation = str(
+                row.get("articulation")
+                or ""
+            )
+
+            if target_role == "harmony":
+                if "PALM_MUTE" in authored_articulation:
+                    renderer_articulation = "mute"
+                elif "CLEAN" in authored_articulation:
+                    renderer_articulation = "clean"
+                else:
+                    renderer_articulation = "sustain"
+            else:
+                renderer_articulation = (
+                    authored_articulation
+                    or "default"
+                )
+
+            for pitch in (
+                row.get("pitches")
+                or [row["pitch"]]
+            ):
+                event = _event(
+                    target_role,
+                    row["tick"] / 480,
+                    row["duration"] / 480,
+                    pitch,
+                    row["velocity"],
+                    row["gesture"],
+                    int(
+                        row.get(
+                            "section_index",
+                            0,
+                        )
+                    ),
+                )
+
+                event["articulation"] = (
+                    renderer_articulation
+                )
+
+                event[
+                    "physical_articulation"
+                ] = authored_articulation
+
+                for key in (
+                    "stroke",
+                    "function",
+                    "phrase_id",
+                    "shape_type",
+                ):
+                    if row.get(key) is not None:
+                        event[key] = row[key]
+
+                mapped[target_role].append(
+                    event
+                )
+
+    return mapped
+
+
+def _json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _midi(path: Path, events: Mapping[str, list[dict[str, Any]]], bpm: int, modules: Mapping[str, str], *,
+          single_role: str | None = None, gm_only: bool = False, pitch_shift: int = 0,
+          time_shift: float = 0, velocity_shift: int = 0) -> None:
+    midi = mido.MidiFile(ticks_per_beat=480)
+    meta = mido.MidiTrack(); meta.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(bpm), time=0)); midi.tracks.append(meta)
+    for role, rows in events.items():
+        if single_role is not None and role != single_role: continue
+        module = MODULES[role][modules[role]]
+        if module.get("off") or not rows: continue
+        if gm_only and "sfz" in module: continue
+        track = mido.MidiTrack(); midi.tracks.append(track)
+        track.append(mido.MetaMessage("track_name", name=role, time=0))
+        channel = 9 if role == "drums" and "sfz" not in module else 0 if single_role else {"harmony": 0, "bass": 1, "lead": 2, "drums": 9, "keys": 3, "folk": 4}[role]
+        fallback = {"harmony": 30, "bass": 33, "lead": 30, "keys": 89, "folk": 73}
+        if role == "drums":
+            drum_program = module.get(
+                "drum_program"
+            )
+
+            if drum_program is not None:
+                track.append(
+                    mido.Message(
+                        "program_change",
+                        channel=channel,
+                        program=int(
+                            drum_program
+                        ),
+                        time=0,
+                    )
+                )
+
+        else:
+            program = module.get(
+                "program",
+                fallback[role],
+            )
+
+            track.append(
+                mido.Message(
+                    "program_change",
+                    channel=channel,
+                    program=program,
+                    time=0,
+                )
+            )
+        messages = []
+        for row in rows:
+            start = max(0, round((row["beat"]+time_shift)*480)); end = max(start+1, round((row["beat"]+time_shift+row["duration"])*480))
+            pitch=max(0,min(127,row["pitch"]+pitch_shift))
+            messages.append((start, 1, pitch, max(1,min(127,row["velocity"]+velocity_shift))))
+            messages.append((end, 0, pitch, 0))
+        cursor = 0
+        for tick, on, pitch, velocity in sorted(messages, key=lambda item: (item[0], item[1])):
+            track.append(mido.Message("note_on" if on else "note_off", note=pitch, velocity=velocity,
+                                      channel=channel, time=tick-cursor))
+            cursor=tick
+    midi.save(path)
+
+
+
+BM_KEYS_DEFAULTS = {
+    "enabled": False,
+    "kind": "NONE",
+    "level_db": -18.0,
+    "register": "MID",
+    "motion": "STATIC",
+    "density": "SPARSE",
+}
+
+
+def _black_metal_key_events(
+    governed: Mapping[str, Any],
+    *,
+    physical: Mapping[str, Any],
+    request: Mapping[str, Any],
+    bpm: int,
+    tonal_center: str,
+) -> list[dict[str, Any]]:
+    """
+    Generate ONE atmospheric keyboard layer locked to the
+    realized black-metal guitar harmony.
+
+    Important law:
+
+        keys do NOT run on an independent clock.
+
+    Every key entrance occurs at a guitar harmonic boundary.
+    The key pitch is derived from the physical guitar voicing,
+    so it reinforces the song instead of laying an unrelated
+    melody over it.
+    """
+
+    cfg = dict(
+        request.get("atmospheric_keys")
+        or {}
+    )
+
+    if not cfg.get("enabled"):
+        return []
+
+    kind = str(
+        cfg.get("kind")
+        or "LAMENT_KEYS"
+    )
+
+    register = str(
+        cfg.get("register")
+        or "MID"
+    )
+
+    motion = str(
+        cfg.get("motion")
+        or "SLOW_CHAIN"
+    )
+
+    density = str(
+        cfg.get("density")
+        or "SPARSE"
+    )
+
+    guitar = list(
+        physical.get(
+            "roles",
+            {}
+        ).get(
+            "rhythm_guitar",
+            []
+        )
+    )
+
+    if not guitar:
+        return []
+
+    TPQ = 480
+    BAR_TICKS = TPQ * 4
+
+    bars = int(
+        governed["bars"]
+    )
+
+    # --------------------------------------------------------
+    # 1. Find the physical harmonic state active in each bar.
+    # --------------------------------------------------------
+
+    by_bar: dict[int, list[dict[str, Any]]] = {}
+
+    for row in guitar:
+        bar = int(
+            row["tick"]
+            // BAR_TICKS
+        )
+
+        by_bar.setdefault(
+            bar,
+            [],
+        ).append(row)
+
+    bar_states = []
+
+    previous = None
+
+    for bar in range(bars):
+        rows = by_bar.get(
+            bar,
+            []
+        )
+
+        if rows:
+            first = min(
+                rows,
+                key=lambda row:
+                    row["tick"],
+            )
+
+            pitches = tuple(
+                int(x)
+                for x in (
+                    first.get("pitches")
+                    or [
+                        first["pitch"]
+                    ]
+                )
+            )
+
+            state = {
+                "bar": bar,
+                "root": int(
+                    first["pitch"]
+                ),
+                "pitches": pitches,
+                "shape_type": str(
+                    first.get(
+                        "shape_type"
+                    )
+                    or ""
+                ),
+                "function": str(
+                    first.get(
+                        "function"
+                    )
+                    or ""
+                ),
+            }
+
+            previous = state
+
+        elif previous is not None:
+            state = dict(
+                previous
+            )
+
+            state["bar"] = bar
+
+        else:
+            continue
+
+        bar_states.append(
+            state
+        )
+
+    if not bar_states:
+        return []
+
+    # --------------------------------------------------------
+    # 2. Collapse identical neighboring harmony into spans.
+    # --------------------------------------------------------
+
+    spans = []
+
+    current = None
+
+    for state in bar_states:
+        signature = (
+            state["root"] % 12,
+            tuple(
+                p % 12
+                for p
+                in state["pitches"]
+            ),
+            state["shape_type"],
+        )
+
+        if (
+            current is None
+            or signature
+            != current["signature"]
+        ):
+            if current is not None:
+                current["end_bar"] = (
+                    state["bar"]
+                )
+
+                spans.append(
+                    current
+                )
+
+            current = {
+                "signature": signature,
+                "start_bar":
+                    state["bar"],
+                "end_bar":
+                    state["bar"] + 1,
+                "state": state,
+            }
+
+        else:
+            current["end_bar"] = (
+                state["bar"] + 1
+            )
+
+    if current is not None:
+        spans.append(
+            current
+        )
+
+    # --------------------------------------------------------
+    # 3. Register mapping.
+    #
+    # Preserve pitch class while moving the note into the
+    # requested atmospheric register.
+    # --------------------------------------------------------
+
+    register_center = {
+        "LOW": 48,
+        "MID": 60,
+        "HIGH": 72,
+    }.get(
+        register,
+        60,
+    )
+
+    def nearest_pitch(
+        pitch_class: int,
+    ) -> int:
+
+        candidates = [
+            pitch_class
+            + 12 * octave
+            for octave in range(
+                2,
+                8,
+            )
+        ]
+
+        return min(
+            candidates,
+            key=lambda pitch:
+                abs(
+                    pitch
+                    - register_center
+                ),
+        )
+
+    # --------------------------------------------------------
+    # 4. Voice-selection law.
+    #
+    # Every chosen pitch comes from the guitar's actual chord
+    # or tremolo shape.
+    #
+    # Therefore the key layer cannot accidentally imply a
+    # different harmony.
+    # --------------------------------------------------------
+
+    def atmospheric_pitch(
+        state: Mapping[str, Any],
+    ) -> int:
+
+        pitches = tuple(
+            int(x)
+            for x in state[
+                "pitches"
+            ]
+        )
+
+        root = int(
+            state["root"]
+        )
+
+        if kind == "COLD_DRONE":
+            source = root
+
+        elif kind == "CHOIR_SHADOW":
+            # Upper guitar voice produces the spectral /
+            # dissonant shadow where one exists.
+            source = (
+                max(pitches)
+                if len(pitches) > 1
+                else root
+            )
+
+        elif kind == "SUBLIMINAL_PAD":
+            # Stay closer to the body of the harmony.
+            ordered = sorted(
+                pitches
+            )
+
+            source = (
+                ordered[
+                    len(ordered) // 2
+                ]
+                if ordered
+                else root
+            )
+
+        else:
+            # LAMENT_KEYS:
+            #
+            # Prefer the non-root voice of the physical
+            # guitar shape. It inherits the song's minor
+            # second / minor third / tritone / sixth dialect
+            # automatically.
+            non_root = [
+                pitch
+                for pitch in pitches
+                if (
+                    pitch % 12
+                    != root % 12
+                )
+            ]
+
+            source = (
+                non_root[-1]
+                if non_root
+                else root
+            )
+
+        return nearest_pitch(
+            source % 12
+        )
+
+    # --------------------------------------------------------
+    # 5. Density controls WHICH harmonic states speak.
+    #
+    # It never creates a second independent harmonic clock.
+    # --------------------------------------------------------
+
+    if density == "SPARSE":
+        selected = [
+            span
+            for index, span
+            in enumerate(spans)
+            if index % 2 == 0
+        ]
+
+    else:
+        selected = spans
+
+    events = []
+
+    for ordinal, span in enumerate(
+        selected
+    ):
+        start_bar = int(
+            span["start_bar"]
+        )
+
+        end_bar = int(
+            span["end_bar"]
+        )
+
+        span_beats = max(
+            1.0,
+            (
+                end_bar
+                - start_bar
+            )
+            * 4.0,
+        )
+
+        # Leave real darkness at the end of each harmonic span.
+        if density == "SPARSE":
+            gap_beats = min(
+                1.5,
+                span_beats * 0.35,
+            )
+
+        elif density == "BREATHING":
+            gap_beats = min(
+                0.75,
+                span_beats * 0.20,
+            )
+
+        else:
+            gap_beats = 0.12
+
+        # SLOW_CHAIN now means:
+        #
+        # "follow the slow harmonic chain"
+        #
+        # not:
+        #
+        # "run a second metronome measured in seconds".
+        duration = max(
+            0.5,
+            span_beats
+            - gap_beats,
+        )
+
+        pitch = atmospheric_pitch(
+            span["state"]
+        )
+
+        velocity = {
+            "COLD_DRONE": 54,
+            "SUBLIMINAL_PAD": 50,
+            "CHOIR_SHADOW": 56,
+            "LAMENT_KEYS": 58,
+        }.get(
+            kind,
+            56,
+        )
+
+        events.append({
+            "role": "keys",
+            "beat": (
+                start_bar
+                * 4.0
+            ),
+            "duration": round(
+                duration,
+                5,
+            ),
+            "pitch": pitch,
+            "velocity": velocity,
+            "gesture":
+                "ATMOSPHERIC_KEYS",
+            "section": 0,
+            "articulation":
+                "ATMOSPHERIC_SUSTAIN",
+            "function": kind,
+            "phrase_id": (
+                f"BM_HARMONY_SHADOW_"
+                f"{ordinal}"
+            ),
+            "harmonic_source": {
+                "root": span[
+                    "state"
+                ][
+                    "root"
+                ],
+                "pitches": list(
+                    span[
+                        "state"
+                    ][
+                        "pitches"
+                    ]
+                ),
+                "shape_type": span[
+                    "state"
+                ][
+                    "shape_type"
+                ],
+                "function": span[
+                    "state"
+                ][
+                    "function"
+                ],
+                "start_bar":
+                    start_bar,
+                "end_bar":
+                    end_bar,
+            },
+        })
+
+    return events
+
+def compile_song(request: Mapping[str, Any], *, output_root: Path = OUTPUT_ROOT, job_id: str | None = None) -> dict[str, Any]:
+
+    request = dict(request)
+
+    if request.get("genre") == "black_metal":
+        keys = dict(BM_KEYS_DEFAULTS)
+        keys.update(
+            request.get("atmospheric_keys")
+            or {}
+        )
+        request["atmospheric_keys"] = keys
+
+    genre = str(request.get("genre") or "")
+    catalog = _read_catalog()
+    if genre not in catalog["profiles"]: raise ValueError(f"unknown Sonoris genre: {genre}")
+    profile = catalog["profiles"][genre]
+    metal_profile = metal_models()["profiles"].get(genre)
+    seed = int(request.get("seed", 2306))
+    if not 0 <= seed <= 2**31-1: raise ValueError("seed must be between 0 and 2147483647")
+    gain_db = float(request.get("gain_db") or 0)
+    if not -18 <= gain_db <= 12: raise ValueError("gain_db must be between -18 and +12")
+    center = str(request.get("tonal_center") or (metal_profile["tonal_center"] if metal_profile else "D-minor" if profile["family"] in {"metal", "ambient"} else "C-major"))
+    _key_pitch(center)
+    title = str(request.get("title") or f"{profile['label']} · {request.get('song_type') or 'study'}").strip()[:120]
+    brief = {"genre": genre, "song_type": request.get("song_type"), "title": title,
+             "tempo_bpm": request.get("tempo_bpm"), "meter": request.get("meter"),
+             "bars": request.get("bars"), "tonal_center": center, "mood": request.get("mood") or "genre study"}
+    if genre == "black_metal" and brief["bars"] is None:
+        brief["bars"] = {"drive": 88, "space": 96, "fracture": 104}.get(str(request.get("song_type") or ""), 88)
+    brief = {key: value for key, value in brief.items() if value is not None and value != ""}
+    plan = compile_composition_request(brief)
+
+    if (
+        str(request.get("genre") or "")
+        == "synthwave"
+        and str(
+            request.get("song_type")
+            or ""
+        )
+        == "dark_aggro"
+    ):
+        dark_blueprint = (
+            compose_dark_aggro_blueprint(
+                seed=seed,
+                bars=int(
+                    plan[
+                        "musical_frame"
+                    ][
+                        "bars"
+                    ]
+                ),
+                tonal_center=str(
+                    plan[
+                        "musical_frame"
+                    ][
+                        "tonal_center"
+                    ]
+                ),
+            )
+        )
+
+        plan[
+            "musical_frame"
+        ][
+            "tempo_bpm"
+        ] = dark_blueprint.bpm
+    modules = _default_modules(genre, profile["family"])
+    if genre == "folk_metal":
+        modules["folk"] = {"drive":"bagpipe_sampled", "space":"flute_sampled", "fracture":"accordion_sampled"}.get(str(request.get("song_type") or "drive"), "bagpipe_sampled")
+    supplied_modules = dict(
+        request.get("modules")
+        or {}
+    )
+
+    modules.update(
+        supplied_modules
+    )
+
+    song_type = str(
+        request.get("song_type")
+        or ""
+    )
+
+    if (
+        genre == "synthwave"
+        and song_type == "dark_aggro"
+    ):
+        dark_defaults = {
+            "harmony": "gm_synth_pad",
+            "bass": "gm_synth_bass",
+            "lead": "gm_synth_lead",
+            "drums": "gm_electronic_kit",
+            "keys": "native_aggro_triple_saw",
+            "folk": "off",
+        }
+
+        # Apply specialist defaults only where the operator
+        # did not explicitly choose something else.
+        for role, module_id in (
+            dark_defaults.items()
+        ):
+            if role not in supplied_modules:
+                modules[role] = module_id
+
+    if genre == "black_metal":
+        keys_cfg = dict(
+            request.get("atmospheric_keys")
+            or {}
+        )
+
+        if keys_cfg.get("enabled"):
+            kind = str(
+                keys_cfg.get("kind")
+                or "LAMENT_KEYS"
+            )
+
+            if modules.get("keys") == "off":
+                modules["keys"] = (
+                    "gm_choir"
+                    if kind == "CHOIR_SHADOW"
+                    else "gm_synth_pad"
+                )
+    for role, module_id in modules.items():
+        if role not in MODULES or module_id not in MODULES[role]: raise ValueError(f"unsupported {role} module: {module_id}")
+        if "sfz" in MODULES[role][module_id] and not Path(MODULES[role][module_id]["sfz"]).is_file():
+            raise ValueError(f"selected {role} SFZ module is not installed")
+    tone_profiles = metal_models()["tone_profiles"]
+    tone_profile = str(request.get("tone_profile") or (metal_profile["tone"] if metal_profile else "brutal_low" if genre=="black_metal" else "tight_thrashing"))
+    if tone_profile not in tone_profiles: raise ValueError(f"unknown guitar tone profile: {tone_profile}")
+    guitar_drive = float(request.get("guitar_drive") if request.get("guitar_drive") is not None else tone_profiles[tone_profile]["drive"])
+    if not 0 <= guitar_drive <= 1: raise ValueError("guitar_drive must be between 0 and 1")
+    mix_levels = {"harmony": .78, "lead": .58, "bass": .95, "drums": 1.15, "keys": .42, "folk": .8}
+    mix_levels.update(
+        dict(
+            request.get("mix_levels")
+            or {}
+        )
+    )
+
+    if genre == "black_metal":
+        keys_cfg = dict(
+            request.get("atmospheric_keys")
+            or {}
+        )
+
+        if keys_cfg.get("enabled"):
+            level_db = float(
+                keys_cfg.get(
+                    "level_db",
+                    -14.0,
+                )
+            )
+
+            mix_levels["keys"] = (
+                10.0
+                ** (
+                    level_db / 20.0
+                )
+            )
+    if set(mix_levels)-set(MODULES) or any(not 0 <= float(value) <= 2 for value in mix_levels.values()):
+        raise ValueError("mix levels must be between 0 and 2 for known roles")
+    mix_levels = {key: float(value) for key,value in mix_levels.items()}
+    tuning = str(request.get("tuning") or (metal_profile["tuning"] if metal_profile else "D_standard" if genre=="black_metal" else "E_standard"))
+    if tuning not in metal_models()["tuning_presets"]: raise ValueError(f"unknown tuning: {tuning}")
+    if genre == "black_metal":
+        governed = compile_black_metal_governed_plan(seed=seed,title=title,tonal_center=center,bars=plan["musical_frame"]["bars"],
+                                                      mood=brief["mood"],bpm=plan["musical_frame"]["tempo_bpm"])
+        physical = compile_physical_performance(
+            governed,
+            seed=seed,
+        )
+
+        events = _physical_events(
+            physical
+        )
+
+        render_intent = (
+            compile_black_metal_render_intent(
+                governed
+            )
+        )
+
+        events["keys"] = (
+            _black_metal_key_events(
+                governed,
+                physical=physical,
+                request=request,
+                bpm=int(
+                    plan[
+                        "musical_frame"
+                    ][
+                        "tempo_bpm"
+                    ]
+                ),
+                tonal_center=center,
+            )
+        )
+
+        metal_signature = None
+    elif metal_profile:
+        governed = physical = render_intent = None
+        events, metal_signature = realize_metal(plan, seed=seed, tuning=tuning)
+        if genre == "folk_metal" and modules["folk"] != "bagpipe_sampled":
+            events["folk"] = [row for row in events["folk"] if row.get("articulation") != "drone"]
+    else:
+        governed = physical = render_intent = None
+        events = _seed_events(plan,seed)
+        metal_signature = None
+    guitar_attack = float(request.get("guitar_attack") if request.get("guitar_attack") is not None else 1)
+    drum_intensity = float(request.get("drum_intensity") if request.get("drum_intensity") is not None else 1)
+    if not .25 <= guitar_attack <= 1.5: raise ValueError("guitar_attack must be between 0.25 and 1.5")
+    if not .25 <= drum_intensity <= 1.5: raise ValueError("drum_intensity must be between 0.25 and 1.5")
+    for role, factor in (("harmony", guitar_attack), ("lead", guitar_attack), ("drums", drum_intensity)):
+        for note in events[role]:
+            note["velocity"] = max(1, min(127, round(note["velocity"] * factor)))
+    job_id = job_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    if not all(ch.isalnum() or ch in "-_" for ch in job_id) or len(job_id)>80: raise ValueError("invalid job_id")
+    out = output_root.resolve() / job_id
+    out.mkdir(parents=True, exist_ok=False)
+    _json(out / "COMPOSITION_PLAN.json", plan)
+    _json(out / "SONG_EVENTS.json", events)
+    if governed is not None:
+        _json(out / "BLACK_METAL_GOVERNED_PLAN.json", governed)
+        _json(out / "BLACK_METAL_PHYSICAL_PLAN.json", physical)
+        _json(out / "BLACK_METAL_RENDER_INTENT.json", render_intent)
+    if metal_signature is not None:
+        _json(out / "METAL_PATTERN_SIGNATURE.json", metal_signature)
+    _midi(out / "SONG_CANDIDATE.mid", events, plan["musical_frame"]["tempo_bpm"], modules)
+    receipt = {"schema": "dio.sonoris.studio_song.v1", "job_id": job_id, "state": "COMPILED",
+               "genre": genre, "song_type": (plan["grammar"].get("song_type") or {}).get("key"),
+               "title": title, "seed": seed, "tempo_bpm": plan["musical_frame"]["tempo_bpm"],
+               "gain_db": gain_db,
+               "meter": plan["musical_frame"]["meter"], "bars": plan["musical_frame"]["bars"],
+               "tonal_center": center, "tuning": tuning, "tone_profile": tone_profile,
+               "guitar_drive": guitar_drive, "guitar_attack": guitar_attack,
+               "drum_intensity": drum_intensity, "mix_levels": mix_levels,
+               "atmospheric_keys": dict(
+                   request.get("atmospheric_keys")
+                   or {}
+               ),
+               "modules": modules, "metal_pattern_signature": metal_signature,
+               "event_counts": {role:len(rows) for role,rows in events.items()},
+               "plan_sha256": hashlib.sha256((out/"COMPOSITION_PLAN.json").read_bytes()).hexdigest(),
+               "events_sha256": hashlib.sha256((out/"SONG_EVENTS.json").read_bytes()).hexdigest(),
+               "midi_sha256": hashlib.sha256((out/"SONG_CANDIDATE.mid").read_bytes()).hexdigest(),
+               "audio_state": "NOT_RENDERED", "human_listening_review_required": True,
+               "release_authorized": False, "commercial_rights_verified": False,
+               "claim_boundary": "A composition and MIDI candidate, not a verified genre master or release."}
+    _json(out / "SONORIS_STUDIO_RECEIPT.json", receipt)
+    return receipt
+
+
+def render_song(job_id: str, *, output_root: Path = OUTPUT_ROOT, force: bool = False) -> dict[str, Any]:
+    if not job_id or not all(ch.isalnum() or ch in "-_" for ch in job_id): raise ValueError("invalid job_id")
+    out = output_root.resolve() / job_id
+    receipt_path = out / "SONORIS_STUDIO_RECEIPT.json"
+    if not receipt_path.is_file(): raise FileNotFoundError(job_id)
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if receipt["audio_state"] == "RENDERED" and not force: return receipt
+    events = json.loads((out/"SONG_EVENTS.json").read_text(encoding="utf-8"))
+    if not SF2.is_file(): raise FileNotFoundError(SF2)
+    if receipt.get("audio_state")=="RENDERED":
+        receipt["previous_audio_sha256"]=(receipt.get("audio") or {}).get("mp3_sha256")
+    stems=render_stems(out,events,receipt,MODULES,SF2,_midi)
+    last_beat=max((row["beat"]+row["duration"] for rows in events.values() for row in rows),default=0)
+    duration_seconds=last_beat*60/float(receipt["tempo_bpm"])+2.5
+    final_wav,mp3=mix_stems(out,stems,master_gain_db=float(receipt.get("gain_db") or 0),duration_seconds=duration_seconds)
+    receipt["audio_state"]="RENDERED"
+    receipt["audio_processing"]={"method":"ffmpeg_loudnorm_one_pass", "target_lufs":-16,
+                                  "true_peak_db":-1.5, "master_gain_db":float(receipt.get("gain_db") or 0)}
+    receipt["audio_engine"]="sampled_stems_guitarix_v2"
+    receipt["stems"]=[{"role":s["role"],"path":s["path"].name,"sha256":hashlib.sha256(s["path"].read_bytes()).hexdigest(),
+                       "module":s["module"],"pan":s["pan"],"gain":s["gain"],"articulation":s.get("articulation")}
+                      for s in stems]
+    receipt["audio"]={"wav":"SONG_CANDIDATE.wav","wav_sha256":hashlib.sha256(final_wav.read_bytes()).hexdigest(),
+                      "mp3":"SONG_CANDIDATE.mp3","mp3_sha256":hashlib.sha256(mp3.read_bytes()).hexdigest()}
+    _json(receipt_path,receipt)
+    for temporary in out.glob("*.raw.wav"):
+        temporary.unlink(missing_ok=True)
+    for suffix in ("*.di.wav", "*.amp.wav", "*.fuzz.wav"):
+        for temporary in out.glob(suffix): temporary.unlink(missing_ok=True)
+    for temporary in out.glob("*.mid"):
+        if temporary.name != "SONG_CANDIDATE.mid": temporary.unlink(missing_ok=True)
+    return receipt
+
+
+def studio_catalog() -> dict[str, Any]:
+    snapshot=genre_catalog_snapshot()
+    profiles=_read_catalog()["profiles"]
+    metal=metal_models()
+    genres={key: dict(row, meters=profiles[key]["meters"], tempo_ranges_bpm=profiles[key].get("tempo_ranges") or [[profiles[key]["tempo_bpm"][0], profiles[key]["tempo_bpm"][3]]],
+                      default_modules=_default_modules(key, profiles[key]["family"]),
+                      default_tonal_center=metal["profiles"][key]["tonal_center"] if key in metal["profiles"] else "D-minor" if key=="black_metal" else "C-major",
+                      default_tuning=metal["profiles"][key]["tuning"] if key in metal["profiles"] else "D_standard" if key=="black_metal" else "E_standard",
+                      default_tone=metal["profiles"][key]["tone"] if key in metal["profiles"] else "brutal_low" if key=="black_metal" else "tight_thrashing",
+                      style_observations=metal["profiles"][key]["observations"] if key in metal["profiles"] else "") for key,row in snapshot["genres"].items()}
+    return {"schema":"dio.sonoris.studio_catalog.v1","genres":genres,"modules":module_snapshot(),
+            "tunings":metal["tuning_presets"],"tone_profiles":metal["tone_profiles"],
+            "catalog_sha256":snapshot["catalog_sha256"],"seed_library_path":str(SEED_ROOT),
+            "render_state":"LOCAL_SKETCH_RENDERER","human_review_required":True}

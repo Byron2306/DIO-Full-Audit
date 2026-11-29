@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+from scripts.mail_dispatch_lock import exclusive_mail_dispatch
 
 import argparse
 import base64
@@ -335,7 +336,16 @@ def pull_messages(
                     {"has_attachments": record["has_attachments"], "routing_state": record["routing_state"]},
                     message.get("conversationId"),
                 )
-            received.append({"mail_ingress_id": record_id, "state": "created" if is_new else "updated"})
+            # Expose the immutable capture id so the canonical Vesper dispatcher
+            # can consume the exact message version after customer identity is
+            # verified. The legacy ingress id remains for read-only reporting.
+            received.append({
+                "mail_ingress_id": record_id,
+                "capture_id": capture["capture_id"],
+                "capture_content_sha256": capture["content_sha256"],
+                "state": "created" if is_new else "updated",
+                "canonical_dispatch_required": True,
+            })
         latest_delta = page.get("@odata.deltaLink") or latest_delta
         resource = page.get("@odata.nextLink")
     if latest_delta:
@@ -349,9 +359,14 @@ def pull_messages(
     }
 
 
+@exclusive_mail_dispatch
 def create_outlook_draft(graph: GraphClient, intent_dir: Path, event_log: Path, mail_intent_id: str) -> dict[str, Any]:
     path = intent_path(intent_dir, mail_intent_id)
     intent = read_json(path)
+    if intent.get('brevo_review'):
+        raise ValueError('OUTLOOK_PROVIDER_REFUSED: Brevo review bound')
+    if intent.get('send_state') != 'draft':
+        raise ValueError('OUTLOOK_STATE_REFUSED: invalid dispatch state')
     if intent["direction"] != "outbound" or intent["send_state"] not in {"draft", "approved", "failed"}:
         raise ValueError(f"Mail intent cannot become a draft from state {intent['send_state']}.")
     attachments = []
@@ -429,6 +444,7 @@ def create_outlook_draft(graph: GraphClient, intent_dir: Path, event_log: Path, 
     }
 
 
+@exclusive_mail_dispatch
 def send_outlook_draft(
     graph: GraphClient,
     intent_dir: Path,
@@ -439,6 +455,10 @@ def send_outlook_draft(
 ) -> dict[str, Any]:
     path = intent_path(intent_dir, mail_intent_id)
     intent = read_json(path)
+    if intent.get('brevo_review'):
+        raise ValueError('OUTLOOK_PROVIDER_REFUSED: Brevo review bound')
+    if intent.get('send_state') != 'approved':
+        raise ValueError('OUTLOOK_STATE_REFUSED: invalid dispatch state')
     approval = intent.get("approval") or {}
     if intent.get("send_state") != "approved" or approval.get("state") != "approved":
         raise ValueError("SEND_AUTHORITY_REFUSED: mail intent is not approved.")
@@ -461,12 +481,30 @@ def send_outlook_draft(
     try:
         graph.json("POST", f"/me/messages/{draft_id}/send")
     except Exception as exc:
-        intent["send_state"] = "failed"
-        intent["approval"].update({"state": "consumed", "token_sha256": None, "expires_at": None})
-        intent["last_error"] = str(exc)
+        # A transport exception cannot establish non-delivery.
+        # Keep this intent blocked until operator reconciliation.
+        intent["send_state"] = "submission_uncertain"
+        intent["approval"].update({
+            "state": "consumed",
+            "token_sha256": None,
+            "expires_at": None,
+        })
+        intent["last_error_type"] = type(exc).__name__
+        intent.pop("last_error", None)
         intent["updated_at"] = timestamp()
         write_json(path, intent)
-        emit_event(event_log, "mail.send_failed", "critical", "mail_intent", mail_intent_id, {"provider": "microsoft_graph"}, intent.get("job_id"))
+        emit_event(
+            event_log,
+            "mail.submission_uncertain",
+            "critical",
+            "mail_intent",
+            mail_intent_id,
+            {
+                "provider": "microsoft_graph",
+                "automatic_retry": False,
+            },
+            intent.get("job_id"),
+        )
         raise
     sent_at = timestamp()
     intent["send_state"] = "sent"

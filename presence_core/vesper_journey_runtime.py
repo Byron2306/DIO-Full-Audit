@@ -36,6 +36,8 @@ _ACTION_ACTORS: dict[str, tuple[str, ...]] = {
     "ASSESS_SCOPE": ("customer", "system", "operator"),
     "RECOMMEND_PRICE": ("system", "operator"),
     "PREPARE_QUOTE": ("customer", "system", "operator"),
+    "ACCEPT_QUOTE": ("customer",),
+    "SUBMIT_BILLING_DETAILS": ("customer",),
     "REQUEST_OPERATOR": ("customer", "system"),
     "DRAFT_INVOICE": ("system", "operator"),
     "AWAIT_SETTLEMENT": ("customer", "system", "operator"),
@@ -112,6 +114,7 @@ def _bounded_facts(case: dict[str, Any]) -> dict[str, Any]:
         },
         "quote": {
             "quote_id": quote.get("quote_id") or commercial.get("quote_id"),
+            "quote_truth_sha256": quote.get("quote_truth_sha256"),
             "quote_request_id": quote_request.get("quote_request_id"),
             "quote_request_state": commercial.get("quote_state"),
             "amount": quote.get("amount") or commercial.get("amount"),
@@ -127,6 +130,10 @@ def _bounded_facts(case: dict[str, Any]) -> dict[str, Any]:
             "payment_state": commercial.get("payment_state"),
             "checkout_available": bool(commercial.get("checkout_url")),
             "operator_review_required": bool(commercial.get("operator_review_required")),
+            "customer_acceptance_state": str((commercial.get("customer_acceptance") or {}).get("state") or "not_accepted"),
+            "order_id": str((case.get("final_order") or {}).get("order_id") or ""),
+            "final_order_state": str((case.get("final_order") or {}).get("state") or ""),
+            "billing_name_collected": bool((commercial.get("invoice_customer_details") or {}).get("name")),
         },
         "settlement": {
             "settlement_class": settlement.get("settlement_class"),
@@ -149,6 +156,14 @@ def _bounded_facts(case: dict[str, Any]) -> dict[str, Any]:
             "fulfilment_result_sha256": (fulfilment.get("result") or {}).get(
                 "fulfilment_result_sha256"
             ),
+        },
+        "sample_review": {
+            "state": str((case.get("sample_review") or {}).get("state") or ("ATTACHMENT_QUARANTINED" if case.get("attachments") else "NO_SAMPLE")),
+            "review_completed": (case.get("sample_review") or {}).get("review_completed") is True,
+            "review_note": str((case.get("sample_review") or {}).get("review_note") or ""),
+            "findings": deepcopy((case.get("sample_review") or {}).get("findings") or {}),
+            "clamav_scan": deepcopy((case.get("sample_review") or {}).get("clamav_scan") or {}),
+            "quarantine_cleared": (case.get("sample_review") or {}).get("quarantine_cleared") is True,
         },
         "attachments": [
             {

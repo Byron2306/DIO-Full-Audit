@@ -17,6 +17,13 @@ CORRECTION = {
     'updated_prompt': "1.4 Change this sentence to describe one pot: 'The pots are near a sunny window.' [4]",
     'reason': 'The prior item used a past-perfect construction beyond the Grade 2 English FAL language structures listed in the cited CAPS. The replacement assesses plural forms and singular agreement with the verb to be in a simple present-tense sentence, retaining one mark each for noun, verb, determiner and sentence punctuation.',
 }
+GRADE2_MEMO_CORRECTION = {
+    'grade': 2, 'question_id': '1.4',
+    'previous_memo_point': "Uses 'A' or 'One' before 'pot' to show that there is one pot.",
+    'updated_memo_point': "Uses a grammatically appropriate singular determiner before 'pot', such as 'A pot', 'One pot' or 'The pot'.",
+    'reason': "The previous marking point excluded the correct transformation 'The pot is near a sunny window.' The definite article is grammatically valid with the singular noun, so the memo now accepts 'A', 'One' and 'The' while retaining one mark for a suitable singular determiner.",
+    'caps_support_page': 27,
+}
 GRADE3_CORRECTION = {
     'grade': 3, 'question_id': '1.2',
     'previous_prompt': '1.2 Put all the tops into bags of 6. How many full bags can be made? [4]',
@@ -69,6 +76,18 @@ GRADE7_CORRECTION = {
         'Explains that the table fee pays for market selling space.',
     ],
 }
+GRADE7_Q14_CORRECTION = {
+    'grade': 7, 'question_id': '1.4',
+    'previous_prompt': '1.4 Explain two reasons the six unsold cups matter for the next market day. Use case facts to recommend how many cups to make or buy, and address freshness or safety, waste, and why unsold stock is not sales revenue. [10]',
+    'updated_prompt': '1.4 Explain two reasons the six unsold cups matter for the next market day. Use case facts to recommend how many cups to make or buy, and address freshness or safety, waste, and why unsold stock is not sales revenue. [10]',
+    'reason': 'The prior memo awarded a generic quantity-adjustment point without specifying what evidence supports the requested recommendation. The revised ten-point rubric specifies a defensible starting quantity near 24 cups from 24 sold and six unsold, recognizes the limit of a single market day, distinguishes unsold stock from revenue, and applies perishable-food safety conditions.',
+}
+GRADE7_Q15_CORRECTION = {
+    'grade': 7, 'question_id': '1.5',
+    'previous_prompt': "1.5 Recommend one change for Lebo's next market day and support it with two calculations or facts from the case. [10]",
+    'updated_prompt': "1.5 Recommend one change for Lebo's next market day. Support it with at least four relevant case facts or calculations, including the 24 cups sold, 6 left unsold, revenue, and stated outlays; explain how the evidence supports your decision. [10]",
+    'reason': 'The previous prompt named two supporting calculations or facts, while the ten-mark rubric awarded separate credit for four specific case figures plus a comparison, demand-aware recommendation and rationale. The revised prompt makes the evidence burden explicit and tells learners which figures support the rubric.',
+}
 GRADE10_CORRECTION = {
     'grade': 10, 'question_id': '1.4',
     'previous_prompt': '1.4 If the later acceleration stays constant for 3 more seconds, calculate the new velocity. [11]',
@@ -81,8 +100,8 @@ GRADE10_REASONING_CORRECTION = {
     'updated_prompt': "During the first 6 s, the trolley travels east from -4 m to +20 m in 4 s, then reverses to +8 m by t = 6 s. Learners calculate distance and displacement, then average velocity and average speed.",
     'reason': 'The specified reversal makes total path length distinct from change in position. The paired six-second average-speed and average-velocity calculations use the same unambiguous distance, displacement and time data, and the memo awards separate method, result, direction and unit points.',
 }
-CORRECTIONS = [CORRECTION, GRADE3_CORRECTION, GRADE4_CORRECTION, GRADE4_FRACTION_CORRECTION, GRADE5_CORRECTION, GRADE7_CORRECTION, GRADE10_CORRECTION, GRADE10_REASONING_CORRECTION]
-MODERATION = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261104_V35/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_RECEIPT.json'
+CORRECTIONS = [CORRECTION, GRADE2_MEMO_CORRECTION, GRADE3_CORRECTION, GRADE4_CORRECTION, GRADE4_FRACTION_CORRECTION, GRADE5_CORRECTION, GRADE7_CORRECTION, GRADE7_Q14_CORRECTION, GRADE7_Q15_CORRECTION, GRADE10_CORRECTION, GRADE10_REASONING_CORRECTION]
+MODERATION = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261105_V40/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_RECEIPT.json'
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -96,7 +115,23 @@ def docx_text(path: Path) -> str:
 
 def main() -> int:
     moderation = json.loads(MODERATION.read_text(encoding='utf-8'))
-    moderation_by_grade = {int(row['grade']): row for row in moderation.get('results', [])}
+    moderation_by_grade = {}
+    for row in moderation.get('results', []):
+        grade = int(row['grade'])
+        output_value = str(row.get('output') or '').strip()
+        output = (Path(output_value) if output_value else MODERATION.parent / f'grade-{grade:02d}')
+        if not output.is_absolute():
+            output = ROOT / output
+        execution_path = output / 'CUSTOMER_EXECUTION_RECEIPT.json'
+        if not execution_path.is_file():
+            raise ValueError(f'Grade {grade} has no customer execution receipt')
+        execution = json.loads(execution_path.read_text(encoding='utf-8'))
+        nested = execution.get('receipt') if isinstance(execution.get('receipt'), dict) else {}
+        moderation_by_grade[grade] = {
+            **row,
+            **nested,
+            'execution_receipt_sha256': digest(execution_path),
+        }
     if moderation.get('grade_count') != 12 or moderation.get('mechanical_pass_count') != 12:
         raise ValueError('Current HOMS Moderate batch is not a complete 12-grade pass')
     results = []
@@ -133,7 +168,9 @@ def main() -> int:
         moderation_row = moderation_by_grade.get(grade, {})
         if (moderation_row.get('mechanical_state') != 'PASS'
                 or moderation_row.get('source_exam_sha256') != digest(exam)
-                or moderation_row.get('source_memo_sha256') != digest(memo)):
+                or moderation_row.get('source_memo_sha256') != digest(memo)
+                or moderation_row.get('grade') != grade
+                or moderation_row.get('classroom_release_authorized') is not False):
             raise ValueError(f'Grade {grade} moderation is not bound to the current exam and memo')
         if not docx_text(exam).strip() or not docx_text(memo).strip():
             raise ValueError(f'Grade {grade} DOCX did not reopen with content')
@@ -141,6 +178,8 @@ def main() -> int:
             q = next(q for q in questions if q.get('number') == '1.4')
             if q['prompt'] != CORRECTION['updated_prompt'] or len(q['memo']) != 4:
                 raise ValueError('Grade 2 sentence transformation does not match the source correction')
+            if GRADE2_MEMO_CORRECTION['updated_memo_point'] not in [point['point'] for point in q['memo']]:
+                raise ValueError('Grade 2 memo must accept the definite article for a correct singular transformation')
             if any(point['point'] not in docx_text(memo) for point in q['memo']):
                 raise ValueError('Grade 2 revised memo points are not present in the rendered memo')
             exam_normalized = ' '.join(docx_text(exam).split())
@@ -154,6 +193,18 @@ def main() -> int:
                 raise ValueError(f'Grade {grade} revised prompt or memo allocation does not match its correction record')
             if correction['updated_prompt'] not in exam_normalized or any(point['point'] not in docx_text(memo) for point in target_question['memo']):
                 raise ValueError(f'Grade {grade} revised exam or memo text is missing from the rendered files')
+        if grade == 7:
+            target_question = next(q for q in questions if q.get('number') == '1.4')
+            expected_markers = ('24 cups sold', 'six unsold cups', 'food-safety conditions', 'R288 revenue')
+            memo_normalized = ' '.join(docx_text(memo).split()).casefold()
+            if (target_question['prompt'] != GRADE7_Q14_CORRECTION['updated_prompt']
+                    or len(target_question['memo']) != 10
+                    or any(marker.casefold() not in memo_normalized for marker in expected_markers)):
+                raise ValueError('Grade 7 Q1.4 evidence-specific rubric is missing from the rendered memo')
+            target_question = next(q for q in questions if q.get('number') == '1.5')
+            exam_normalized = ' '.join(docx_text(exam).split())
+            if target_question['prompt'] != GRADE7_Q15_CORRECTION['updated_prompt'] or GRADE7_Q15_CORRECTION['updated_prompt'] not in exam_normalized:
+                raise ValueError('Grade 7 Q1.5 prompt does not disclose the evidence burden scored by its ten-mark rubric')
         if grade == 10:
             exam_normalized = ' '.join(docx_text(exam).split())
             updated_prompts = [
@@ -190,12 +241,32 @@ def main() -> int:
     product_path=PACK/'HOMS_PRODUCT_BATCH_EVIDENCE.json'
     product=json.loads(product_path.read_text(encoding='utf-8'))
     by_grade={row['grade']:row for row in results}
+    q14_path=PACK/'GRADE07_Q14_MEMO_SPECIFICITY_CORRECTION_20261104.json'
+    q14_receipt=json.loads(q14_path.read_text(encoding='utf-8'))
+    q14_receipt.update({
+        'corrected_exam_sha256':by_grade[7]['exam']['sha256'],
+        'corrected_memo_sha256':by_grade[7]['memo']['sha256'],
+        'corrected_assessment_sha256':by_grade[7]['assessment_json_sha256'],
+        'mechanical_moderation_state':moderation_by_grade[7]['mechanical_state'],
+        'educator_review_required':True,
+        'classroom_release_authorized':False,
+        'claim_boundary':'Evidence-specific marking-rubric correction with refreshed artifact hashes and HOMS Moderate mechanical check; no educator approval or classroom release is implied.'
+    })
+    q14_path.write_text(json.dumps(q14_receipt,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+    q15_question = next(q for q in json.loads((Path(SET['results'][6]['job_dir'])/'HOMS_GRADE_ASSESSMENT.json').read_text(encoding='utf-8'))['sections'][0]['questions'] if q['number'] == '1.5')
+    q15_evidence = {'schema':'dio.homs.grade_exam_prompt_memo_alignment_correction.v1','created_at_utc':now,**GRADE7_Q15_CORRECTION,
+                    'corrected_exam_sha256':by_grade[7]['exam']['sha256'],'corrected_memo_sha256':by_grade[7]['memo']['sha256'],
+                    'corrected_assessment_sha256':by_grade[7]['assessment_json_sha256'],
+                    'question_mark_total':int(q15_question['marks']),'memo_mark_total':sum(int(point['marks']) for point in q15_question['memo']),
+                    'caps_support_pages':[18,19],'educator_review_required':True,'classroom_release_authorized':False,
+                    'claim_boundary':'Source-owned prompt/memo evidence-burden correction grounded in Grade 7 EMS income, expenses and entrepreneurship topics; no educator approval implied.'}
+    (PACK/'GRADE07_PROMPT_MEMO_ALIGNMENT_CORRECTION_20261105.json').write_text(json.dumps(q15_evidence,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     for row in product.get('grades',[]):
         current=by_grade[int(row['grade'])]
         row['exam']['sha256']=current['exam']['sha256']
         row['memo']['sha256']=current['memo']['sha256']
         row['assessment_json']['sha256']=current['assessment_json_sha256']
-    product['last_content_revision']={'grade':10,'question_id':'1.1–1.2','reason':GRADE10_REASONING_CORRECTION['reason'],'exam_sha256':by_grade[10]['exam']['sha256'],'memo_sha256':by_grade[10]['memo']['sha256']}
+    product['last_content_revision']={'grade':7,'question_id':'1.5','reason':GRADE7_Q15_CORRECTION['reason'],'exam_sha256':by_grade[7]['exam']['sha256'],'memo_sha256':by_grade[7]['memo']['sha256'],'assessment_json_sha256':by_grade[7]['assessment_json_sha256']}
     for correction in product.get('source_metadata_corrections', []):
         if int(correction.get('grade', 0)) == 7:
             correction['exam_sha256'] = by_grade[7]['exam']['sha256']
@@ -203,17 +274,28 @@ def main() -> int:
     existing_corrections = [item for item in product.get('content_corrections', []) if int(item.get('grade', 0)) not in {2, 3, 4, 7, 10}]
     product['content_corrections'] = existing_corrections + [
         {'grade':2,'question_id':'1.4','issue':'Four marks were assigned to an under-specified phrase-only singular transformation.','resolution':'Reframed as a full sentence rewrite and aligned the four memo points to quantity, noun number, adjective retention, and sentence punctuation.','exam_sha256':by_grade[2]['exam']['sha256'],'memo_sha256':by_grade[2]['memo']['sha256']},
+        {'grade':2,'question_id':'1.4','issue':'The marking point accepted only A/One and would miss the grammatical answer “The pot is near a sunny window.”','resolution':GRADE2_MEMO_CORRECTION['reason'],'exam_sha256':by_grade[2]['exam']['sha256'],'memo_sha256':by_grade[2]['memo']['sha256']},
         {'grade':3,'question_id':'1.2','issue':'Four marks were assigned to an equal-grouping item that did not request working or a remainder.','resolution':'Asked for the method and leftover tops; the memo grants carry-forward credit and distinguishes quotient, remainder and reported result.','exam_sha256':by_grade[3]['exam']['sha256'],'memo_sha256':by_grade[3]['memo']['sha256']},
         {'grade':4,'question_id':'1.4','issue':'Seven marks were assigned to a single subtraction result without requiring visible working or verification.','resolution':'Asked for column subtraction, visible regrouping and an inverse addition check; the seven memo points now correspond to these requested steps.','exam_sha256':by_grade[4]['exam']['sha256'],'memo_sha256':by_grade[4]['memo']['sha256']},
         {'grade':4,'question_id':'1.3','issue':'The memo awarded both an equivalent fraction and the same simplified fraction as separate points.','resolution':'Asked learners to show simplification and verify the result; revised points now separate the starting ratio, common divisor, numerator/denominator operations, simplest form and check.','exam_sha256':by_grade[4]['exam']['sha256'],'memo_sha256':by_grade[4]['memo']['sha256']},
         {'grade':5,'question_id':'1.1–1.5','issue':'The five-question scenario assessed sand/water separation and ice melting while its CAPS maps cited unrelated metals and flour/water processing content.','resolution':'Rebuilt the assessment around the Grade 5 CAPS concrete-processing example, before/after properties and explicit fair-test/recording skills; rebound each question to relevant official pages.','exam_sha256':by_grade[5]['exam']['sha256'],'memo_sha256':by_grade[5]['memo']['sha256']},
         {'grade':7,'question_id':'1.1','issue':'The wording treated production input and expense as alternatives, although the fruit is both an input and an expense.','resolution':'Reworded the item to permit both roles and updated its six one-mark memo points to distinguish the input, expense, table fee, sales purpose and overlapping categories.','exam_sha256':by_grade[7]['exam']['sha256'],'memo_sha256':by_grade[7]['memo']['sha256']},
+        {'grade':7,'question_id':'1.4','issue':'The memo awarded a generic quantity-adjustment point without specifying an evidence-supported recommendation for the next market day.','resolution':GRADE7_Q14_CORRECTION['reason'],'exam_sha256':by_grade[7]['exam']['sha256'],'memo_sha256':by_grade[7]['memo']['sha256']},
+        {'grade':7,'question_id':'1.5','issue':'The prompt requested two calculations or facts while the ten-mark memo separately rewarded four case figures and several reasoning points.','resolution':GRADE7_Q15_CORRECTION['reason'],'exam_sha256':by_grade[7]['exam']['sha256'],'memo_sha256':by_grade[7]['memo']['sha256']},
         {'grade':10,'question_id':'1.4','issue':'Eleven marks were assigned to one final-velocity calculation.','resolution':'Expanded the item to require both final velocity and signed displacement from the velocity-time graph area, then mapped it to the relevant official CAPS motion/graph pages.','exam_sha256':by_grade[10]['exam']['sha256'],'memo_sha256':by_grade[10]['memo']['sha256']},
         {'grade':10,'question_id':'1.1–1.2','issue':'A no-reversal path made distance equal displacement, and the follow-up assessed average velocity without average speed.','resolution':'Specified a return segment so distance is 36 m while displacement is +12 m, then asked for both average speed (6 m·s⁻¹) and average velocity (+2 m·s⁻¹ east) over the same six seconds.','exam_sha256':by_grade[10]['exam']['sha256'],'memo_sha256':by_grade[10]['memo']['sha256']},
     ]
     product['mechanical_validation']={'grade_range_complete':True,'question_count_each':5,'exact_marks_all_grades':True,'memo_points_equal_marks':True,'docx_files_present_and_openable':True}
     product_path.write_text(json.dumps(product,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     (PACK/'GRADE02_CONTENT_CORRECTION_20261102.json').write_text(json.dumps({'schema':'dio.homs.grade_exam_content_correction.v1','created_at':now,**CORRECTION,'corrected_exam_sha256':by_grade[2]['exam']['sha256'],'corrected_memo_sha256':by_grade[2]['memo']['sha256'],'corrected_assessment_sha256':by_grade[2]['assessment_json_sha256'],'question_mark_total':4,'memo_mark_total':4,'educator_review_required':True,'classroom_release_authorized':False,'claim_boundary':'Source-owned item clarity correction and mechanical artifact reconciliation only; no independent educator approval.'},indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+    grade2_question = next(q for q in json.loads((Path(SET['results'][1]['job_dir'])/'HOMS_GRADE_ASSESSMENT.json').read_text(encoding='utf-8'))['sections'][0]['questions'] if q['number'] == '1.4')
+    grade2_memo_evidence = {'schema':'dio.homs.grade_exam_memo_correction.v1','created_at':now,**GRADE2_MEMO_CORRECTION,
+                            'corrected_exam_sha256':by_grade[2]['exam']['sha256'],'corrected_memo_sha256':by_grade[2]['memo']['sha256'],
+                            'corrected_assessment_sha256':by_grade[2]['assessment_json_sha256'],
+                            'question_mark_total':int(grade2_question['marks']),'memo_mark_total':sum(int(point['marks']) for point in grade2_question['memo']),
+                            'educator_review_required':True,'classroom_release_authorized':False,
+                            'claim_boundary':'Source-owned marking-criterion correction bound to Grade 2 CAPS language-structure scope; no independent educator approval.'}
+    (PACK/'GRADE02_SINGULAR_DETERMINER_MEMO_CORRECTION_20261105.json').write_text(json.dumps(grade2_memo_evidence,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     for correction, grade in ((GRADE3_CORRECTION, 3), (GRADE4_CORRECTION, 4), (GRADE5_CORRECTION, 5), (GRADE7_CORRECTION, 7), (GRADE10_CORRECTION, 10)):
         assessment = json.loads((Path(SET['results'][grade-1]['job_dir'])/'HOMS_GRADE_ASSESSMENT.json').read_text(encoding='utf-8'))
         questions = assessment['sections'][0]['questions']

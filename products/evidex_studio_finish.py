@@ -102,9 +102,25 @@ def build_evidex_semantic_content(
                 extra.append(f"Source {record['record_id']} ({record['source_filename']}, SHA-256 {record['sha256']}): {record['text']}")
         for comparison in customer_review["quantity_comparisons"]:
             if comparison.get("difference") is None:
-                extra.append(f"Claim {comparison['claim_id']}: declared {comparison['declared_value']}; record {comparison['candidate_record_id']} reports {comparison['reported_record_value']}; no quantity difference calculated because period/population comparability is unestablished. {comparison['state']}. {comparison['comparability']}")
+                extra.append(f"Claim {comparison['claim_id']}: declared {comparison['declared_value']}; record {comparison['candidate_record_id']} reports {comparison['reported_record_value']}; raw reported-number subtraction is {comparison.get('reported_difference')}, but this is not a comparable quantity difference because period/population comparability is unestablished. {comparison['state']}. {comparison['comparability']}")
             else:
-                extra.append(f"Claim {comparison['claim_id']}: declared {comparison['declared_value']}; record {comparison['candidate_record_id']} reports {comparison['reported_record_value']}; arithmetic difference {comparison['difference']}. {comparison['state']}. {comparison['comparability']}")
+                extra.append(f"Claim {comparison['claim_id']}: declared {comparison['declared_value']}; record {comparison['candidate_record_id']} reports {comparison['reported_record_value']}; reported-number arithmetic difference {comparison['difference']}. Scope comparable: {comparison.get('scope_comparable', comparison.get('declared_scope_match'))}. {comparison['state']}. {comparison['comparability']}")
+        if customer_review.get("arithmetic_bridges"):
+            extra.append("Arithmetic bridges from secondary reports — numerical only, not evidence")
+            for bridge in customer_review["arithmetic_bridges"]:
+                extra.append(
+                    f"Claim {bridge['claim_id']}: attendance report {bridge['attendance_reported_value']} + "
+                    f"email-only mention {bridge['email_only_additional_value']} vs declared {bridge['claimed_value']}. "
+                    f"{bridge['state']}. Delivery verified: {bridge['delivery_verified']}; distinctness verified: "
+                    f"{bridge['overlap_or_distinctness_verified']}. {bridge['conclusion']}"
+                )
+        if customer_review.get("additional_reports"):
+            extra.append("Secondary reported leads (not counted as supporting evidence)")
+            extra.extend(
+                f"Lead {lead['record_id']} — {lead['reported_value']} {lead['unit']}{'s' if lead['reported_value'] != 1 else ''}; "
+                f"{lead['report_class']}; {lead['trust_state']}; candidate claim: {lead.get('candidate_claim_id') or 'unassigned'}."
+                for lead in customer_review["additional_reports"]
+            )
         extra.append("Questions and records to obtain")
         extra.extend(f"{action['record_id']}: {action['question']}" for action in customer_review["review_actions"])
         rows.extend({"paragraph_id": f"R{i:04d}", "text": text} for i, text in enumerate(extra, 1))

@@ -217,6 +217,45 @@ def _date_evidence(text: str, record: dict[str, Any]) -> tuple[bool, str]:
     return True, "Calendar date anchored to captured source quotation"
 
 
+def _application_status_evidence(opportunity: dict[str, Any], evidence_source) -> dict[str, Any]:
+    """Keep submission-channel availability distinct from the deadline and fit."""
+    supplied = opportunity.get("application_availability") or {}
+    allowed = {"accepting_applications", "unavailable", "not_yet_open", "closed", "paused"}
+    state = str(supplied.get("state") or "unknown").strip().casefold()
+    if state not in allowed:
+        state = "unknown"
+    source_id = supplied.get("source_id")
+    quote = supplied.get("quote")
+    if state == "unknown" or not source_id or not quote:
+        return {"state": "unknown", "source_supported": False, "quote": None,
+                "source_id": None, "source_url": None, "source_sha256": None,
+                "retrieved_at": None, "reason": "Current application-channel availability is not established by a source-bound status record."}
+    text, record = evidence_source(source_id)
+    supported, reason = _quoted(text, quote)
+    retrieved_at = str(record.get("retrieved_at") or "")
+    try:
+        stale = (date.fromisoformat(str(opportunity.get("as_of") or "")) - _day(retrieved_at)).days > 30
+    except (ValueError, TypeError):
+        stale = True
+    phrase_checks = {
+        "accepting_applications": re.search(r"\b(?:applications? (?:are )?open|accepting applications|open for applications)\b", str(quote), re.I),
+        "unavailable": re.search(r"\b(?:unavailable|cannot be submitted|not accepting applications)\b", str(quote), re.I),
+        "not_yet_open": re.search(r"\b(?:not yet open|will open|opens on)\b", str(quote), re.I),
+        "closed": re.search(r"\b(?:closed|window has closed|no longer accepting applications)\b", str(quote), re.I),
+        "paused": re.search(r"\b(?:paused|suspended|temporarily halted)\b", str(quote), re.I),
+    }
+    supported = supported and bool(phrase_checks[state]) and not stale
+    if stale:
+        reason = "Application-channel status source is older than 30 days; refresh it before relying on availability."
+    elif not phrase_checks[state]:
+        reason = "The exact source quotation does not support the supplied application-channel status label."
+    return {"state": state if supported else "unknown", "asserted_state": state,
+            "source_supported": supported, "quote": _normal(str(quote)) if supported else None,
+            "source_id": str(source_id), "source_url": record.get("url"),
+            "source_sha256": record.get("sha256"), "retrieved_at": retrieved_at,
+            "reason": reason}
+
+
 def _prepare(packet: Mapping[str, Any], as_of: date, fetch_public: bool) -> dict[str, Any]:
     applicant = packet.get("applicant") or {}
     name = _nonempty(applicant.get("name"), "applicant.name")
@@ -405,6 +444,9 @@ def _prepare(packet: Mapping[str, Any], as_of: date, fetch_public: bool) -> dict
             fit = "mismatch_on_supplied_record"
         if timing in {"expired", "not_yet_open"}:
             fit = "closed_on_as_of_date"
+        status_opportunity = dict(opportunity)
+        status_opportunity["as_of"] = as_of.isoformat()
+        application_availability = _application_status_evidence(status_opportunity, evidence_source)
         funding = opportunity.get("funding") or {}
         funding_text, funding_source = evidence_source(funding.get("source_id")) if funding else (text, source_row)
         fund_support, fund_reason = _quoted(funding_text, funding.get("quote"), [funding.get("minimum"), funding.get("maximum"), funding.get("currency")]) if funding else (False, "Funding bounds not supplied")
@@ -429,6 +471,10 @@ def _prepare(packet: Mapping[str, Any], as_of: date, fetch_public: bool) -> dict
         timing_penalty = -1000 if fit == "closed_on_as_of_date" else -10 if timing == "unknown" else 0
         score = sum(points[r["state"]] * r["weight"] for r in criteria) + timing_penalty
         actions = [{"kind": "verify_official_rules", "action": "Recheck the official source and full eligibility rules before preparing an application.", "url": url}]
+        if application_availability["state"] == "unavailable":
+            actions.append({"kind": "monitor_application_availability", "action": "Prepare eligible documents and resolve applicant evidence, but do not attempt submission while the official application system is unavailable. Recheck the source-bound update before the stated deadline.", "source_id": application_availability["source_id"], "source_url": application_availability["source_url"], "source_sha256": application_availability["source_sha256"], "quote": application_availability["quote"]})
+        elif application_availability["state"] == "unknown":
+            actions.append({"kind": "confirm_application_availability", "action": "Confirm the current application channel with the funder before preparing to submit; availability is not established by a current source-bound record."})
         for rule in criteria:
             if rule["state"] != "met":
                 actions.append({"kind": "resolve_eligibility", "criterion_id": rule["criterion_id"], "action": f"Resolve {rule['field']}: {rule['state']}; obtain applicant evidence or ask the funder for clarification."})
@@ -439,6 +485,7 @@ def _prepare(packet: Mapping[str, Any], as_of: date, fetch_public: bool) -> dict
         prepared.append({"opportunity_id": oid, "title": _nonempty(opportunity.get("title"), "opportunity.title"), "funder": _nonempty(opportunity.get("funder"), "opportunity.funder"), "official_url": url,
                          "retrieved_at": snapshot["retrieved_at"], "source_sha256": digest, "fit_state": fit, "timing_state": timing, "deadline": deadline_date.isoformat() if deadline_date else None,
                          "criteria": criteria, "criteria_counts": counts, "funding": funds, "required_documents": documents, "next_actions": actions, "score": score,
+                         "application_availability": application_availability,
                          "purpose": descriptors["purpose"], "stage": descriptors["stage"],
                          "supporting_sources": opportunity_support_sources})
     category = {"appears_aligned_on_supplied_record": 0, "unknown_review_required": 1, "mismatch_on_supplied_record": 2, "closed_on_as_of_date": 3}
@@ -453,13 +500,18 @@ def _semantic(model: dict[str, Any]) -> dict[str, Any]:
     blocks = [{"type": "title", "text": model["title"]},
               {"type": "paragraph", "text": f"Applicant: {model['applicant_name']}. Screening as of {model['as_of']}. Controlled opportunity research; eligibility is not certified and no award is guaranteed."},
               {"type": "heading", "level": 1, "text": "Ranked opportunity shortlist"},
-              {"type": "table", "title": "Fit and timing on supplied records", "headers": ["Rank", "Opportunity", "Fit", "Timing", "Score"],
-               "rows": [[str(r["rank"]), r["title"], r["fit_state"].replace("_", " "), r["timing_state"].replace("_", " "), str(r["score"])] for r in model["shortlist"]]},
+              {"type": "table", "title": "Fit, deadline and submission availability on supplied records", "headers": ["Rank", "Opportunity", "Fit", "Deadline timing", "Application channel", "Score"],
+               "rows": [[str(r["rank"]), r["title"], r["fit_state"].replace("_", " "), r["timing_state"].replace("_", " "), r["application_availability"]["state"].replace("_", " "), str(r["score"])] for r in model["shortlist"]]},
               {"type": "paragraph", "text": "Ranking sorts apparent alignment, unresolved eligibility, mismatches and closed/not-yet-open calls in that order. Within a class: met +2, mismatch -4 and unknown -1, multiplied by each explicit criterion weight; unknown timing -10, closed timing -1000. Scores compare the supplied records; they are not funding probabilities."}]
     for row in model["shortlist"]:
         blocks.extend([{"type": "heading", "level": 1, "text": f"{row['rank']}. {row['title']}"},
                        {"type": "paragraph", "text": f"Funder: {row['funder']}. Official URL declared for this record: {row['official_url']}. Source captured {row['retrieved_at']}; SHA256 {row['source_sha256']}."},
-                       {"type": "paragraph", "text": f"Fit: {row['fit_state']}. Timing: {row['timing_state']}. Deadline: {row['deadline'] or 'not established from captured source'}."}])
+                       {"type": "paragraph", "text": f"Fit: {row['fit_state']}. Deadline timing: {row['timing_state']}. Application channel: {row['application_availability']['state']}. Deadline: {row['deadline'] or 'not established from captured source'}."}])
+        availability = row["application_availability"]
+        if availability["source_supported"]:
+            blocks.append({"type": "paragraph", "text": f"Application-channel evidence: {availability['quote']} Source {availability['source_id']} · retrieved {availability['retrieved_at']} · SHA-256 {availability['source_sha256']}. This status is separate from the closing date."})
+        else:
+            blocks.append({"type": "paragraph", "text": "Application-channel availability is unconfirmed from a current source-bound status record. Confirm with the funder before planning submission."})
         for source in row.get("supporting_sources") or []:
             blocks.append({"type": "paragraph", "text": f"Supporting official document: {source['title']}. Captured {source['retrieved_at']}; SHA256 {source['sha256']}; source ID {source['source_id']}. Original URL: {source['url']}. The captured file and extracted visible text are included in the review package."})
         if row["funding"]["source_supported"]:
@@ -518,13 +570,13 @@ def build_funding_shortlist(packet: Mapping[str, Any], output_dir: str | Path, *
         channels.append("pdf")
     receipt = render_semantic_asset(semantic, out / "report", style_profile="minimal_print", source_root=out, channels=channels, release_mode=False)
     deliverables = {f"shortlist_{r['channel']}": f"report/{r['path']}" for r in receipt["outputs"]}
-    fields = ["rank", "opportunity_id", "title", "funder", "official_url", "retrieved_at", "deadline", "fit_state", "timing_state", "score"]
+    fields = ["rank", "opportunity_id", "title", "funder", "official_url", "retrieved_at", "deadline", "fit_state", "timing_state", "application_availability", "score"]
     with (out / "shortlist.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         # Spreadsheet formula prefixes are neutralised in customer-supplied text.
         for row in model["shortlist"]:
-            writer.writerow({k: "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v for k, v in row.items() if k in fields})
+            writer.writerow({k: (v["state"] if k == "application_availability" and isinstance(v, dict) else "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v) for k, v in row.items() if k in fields})
     deliverables["shortlist_csv"] = "shortlist.csv"
     result = {"schema": "dio.funding_finder_shortlist.v1", "status": "review_candidate", "as_of": model["as_of"], "output_dir": str(out), "applicant": model["applicant_name"],
               "shortlist": model["shortlist"], "deliverables": deliverables, "review_flags": model["review_flags"],

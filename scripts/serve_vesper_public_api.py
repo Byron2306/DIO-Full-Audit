@@ -20,10 +20,7 @@ WEBSITE_ORIGIN = 'https://dioworkflows.co.za'
 HEALTH_PATH = '/api/vesper/health'
 # One 2 MiB binary attachment expands to about 2.8 MiB in Base64.
 PUBLIC_MAX_REQUEST_BYTES = 4 * 1024 * 1024
-METHOD_PATHS = {
-    'GET': {'/api/vesper/web/session', '/api/vesper/web/replies', '/api/vesper/web/journey'},
-    'POST': {'/api/vesper/web/session', '/api/vesper/web/message', '/api/vesper/web/voice', '/api/vesper/web/journey'},
-}
+METHOD_PATHS = {'GET': {'/api/vesper/web/order-contact', '/api/vesper/web/session', '/api/vesper/web/journey', '/api/vesper/web/invoice', '/api/vesper/web/replies'}, 'POST': {'/api/vesper/web/order-contact', '/api/vesper/web/session', '/api/vesper/web/journey', '/api/vesper/web/session/resume', '/api/vesper/web/voice', '/api/vesper/web/message', '/api/vesper/web/session/renew'}}
 
 
 class PublicVesperHandler(VesperWebChatHandler):
@@ -61,13 +58,75 @@ class PublicVesperHandler(VesperWebChatHandler):
             return False
         return True
 
+    def _serve_authenticated_invoice(self) -> None:
+        """Bridge a verified public session to the canonical invoice handler."""
+        from urllib.parse import parse_qs
+        from products import vesper_public_web as public_web
+        from products.vesper_web_chat import load_session
+
+        try:
+            query = parse_qs(urlsplit(self.path).query)
+            conversation_id = str(
+                (query.get("conversation_id") or [""])[0]
+            ).strip()
+            if not conversation_id:
+                self.send_json({"error": "invalid_invoice_request"},
+                               HTTPStatus.BAD_REQUEST)
+                return
+
+            public_web.owning_session(
+                conversation_id,
+                self.headers.get("X-Vesper-Session-Token"),
+            )
+            session = load_session(conversation_id)
+
+            invoice_link = None
+            for message in reversed(session.get("messages") or []):
+                if message.get("message_kind") != "operator_invoice_issued":
+                    continue
+                candidate = str(message.get("invoice_url") or "")
+                parsed = urlsplit(candidate)
+                params = parse_qs(parsed.query)
+                if parsed.path != "/api/vesper/chat/invoice":
+                    continue
+                if (params.get("conversation_id") or [""])[0] != conversation_id:
+                    continue
+                if not (params.get("invoice_id") or [""])[0]:
+                    continue
+                if not (params.get("token") or [""])[0]:
+                    continue
+                invoice_link = candidate
+                break
+
+            if not invoice_link:
+                self.send_json({"error": "invoice_unavailable"},
+                               HTTPStatus.NOT_FOUND)
+                return
+
+            original_path = self.path
+            try:
+                self.path = invoice_link
+                super().do_GET()
+            finally:
+                self.path = original_path
+
+        except public_web.PublicWebAccessError:
+            self.send_json({"error": "session_refused"},
+                           HTTPStatus.FORBIDDEN)
+        except (OSError, ValueError, RuntimeError):
+            self.send_json({"error": "invoice_unavailable"},
+                           HTTPStatus.NOT_FOUND)
+
     def do_GET(self) -> None:
         if urlsplit(self.path).path == HEALTH_PATH:
             self.send_json({'ok': True, 'service': 'vesper-public-api',
                             'canonical_presence_engine': True, 'external_send': 'REFUSE',
                             'external_release': 'REFUSE', 'authority_created': False})
         elif self._permitted('GET'):
-            super().do_GET()
+            if urlsplit(self.path).path == '/api/vesper/web/invoice':
+                self._serve_authenticated_invoice()
+            else:
+                super().do_GET()
 
     def do_POST(self) -> None:
         if not self._permitted('POST'):

@@ -1010,7 +1010,11 @@ def build_workflow(
     # ---------------------------------------------------------
 
     if family.startswith(("sd15_", "sdxl_")):
-        if "pose" in uploaded:
+        if "pose" in uploaded or "pose_map" in uploaded:
+            if "pose" not in uploaded:
+                raise PictoraStudioError(
+                    "A pose map must be paired with its verified pose reference."
+                )
             controlnets = capabilities["controlnets"]
             controlnet = _pose_controlnet_name(
                 controlnets,
@@ -1025,16 +1029,24 @@ def build_workflow(
                 },
             }
 
-            w["31"] = {
-                "class_type": "OpenposePreprocessor",
-                "inputs": {
-                    "image": ["30", 0],
-                    "resolution": 512,
-                    "detect_body": "enable",
-                    "detect_face": "enable",
-                    "detect_hand": "enable",
-                },
-            }
+            if "pose_map" in uploaded:
+                # V7: a precomputed DWPose skeleton is already processed.
+                # Load it directly; never run OpenposePreprocessor twice.
+                w["31"] = {
+                    "class_type": "LoadImage",
+                    "inputs": {"image": uploaded["pose_map"]},
+                }
+            else:
+                w["31"] = {
+                    "class_type": "OpenposePreprocessor",
+                    "inputs": {
+                        "image": ["30", 0],
+                        "resolution": 512,
+                        "detect_body": "enable",
+                        "detect_face": "enable",
+                        "detect_hand": "enable",
+                    },
+                }
 
             w["32"] = {
                 "class_type": "ControlNetLoader",
@@ -1450,11 +1462,203 @@ def build_workflow(
 
     return w
 
-def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], *, owner_authorized: bool, output_root: Path = JOB_ROOT) -> dict[str, Any]:
+def _require_master_pair_profile(settings, profile):
+    if (settings.get("mode") or "generate") != "generate":
+        raise PictoraStudioError("Master Pose + Identity requires Generate mode. Clear the pair for other modes.")
+    if not profile.get("compatible"):
+        raise PictoraStudioError("The selected checkpoint is not compatible with its local model family.")
+    if not profile.get("generate"):
+        raise PictoraStudioError("This checkpoint does not support Generate mode.")
+    controls = profile.get("reference_controls") or {}
+    missing = [role for role in ("pose", "identity") if not controls.get(role)]
+    if missing:
+        raise PictoraStudioError("Master Pose + Identity unavailable for this checkpoint: " + ", ".join(missing))
+    for key, default in (("pose_strength", 0.85), ("identity_strength", 0.8), ("identity_lora_strength", 0.6)):
+        if _number(settings.get(key, default), 0, 2, key) == 0:
+            raise PictoraStudioError(f"{key} must be greater than zero for Master Pose + Identity.")
+
+
+def _verify_master_pair_graph(graph, uploaded, pose_input_kind="reference_photo"):
+    """Verify pose and FaceID sampler links, including direct precomputed DWPose input."""
+    try:
+        def inputs(node_id, kind):
+            node = graph[node_id]
+            if node["class_type"] != kind:
+                raise ValueError(kind)
+            return node["inputs"]
+
+        sampler = inputs("90", "KSampler")
+        pose = inputs("33", "ControlNetApplyAdvanced")
+        skeleton_node = graph["31"]
+        skeleton = skeleton_node["inputs"]
+        expected_pose_node = "LoadImage" if pose_input_kind == "precomputed_dwpose_map" else "OpenposePreprocessor"
+        if skeleton_node["class_type"] != expected_pose_node:
+            raise ValueError("unexpected pose input node")
+        face = inputs("55", "IPAdapterFaceIDV2")
+        lora = inputs("52", "LoraLoaderModelOnly")
+        inputs("32", "ControlNetLoader")
+        inputs("51", "IPAdapterModelLoader")
+        inputs("53", "CLIPVisionLoader")
+        inputs("54", "IPAdapterInsightFaceLoader")
+        if not (
+            sampler["positive"] == ["33", 0] and sampler["negative"] == ["33", 1]
+            and sampler["model"] == ["55", 0]
+            and pose["image"] == ["31", 0] and pose["control_net"] == ["32", 0]
+            and pose["strength"] > 0
+            and (
+                (pose_input_kind == "precomputed_dwpose_map"
+                 and skeleton["image"] == uploaded["pose_map"])
+                or
+                (pose_input_kind == "reference_photo"
+                 and skeleton["image"] == ["30", 0])
+            )
+            and face["image"] == ["50", 0] and face["model"] == ["52", 0]
+            and face["ipadapter"] == ["51", 0] and face["clip_vision"] == ["53", 0]
+            and face["insightface"] == ["54", 0] and face["weight"] > 0
+            and lora["strength_model"] > 0
+            and (
+                (pose_input_kind == "precomputed_dwpose_map"
+                 and inputs("30", "LoadImage")["image"] == uploaded["pose"])
+                or
+                (pose_input_kind == "reference_photo"
+                 and inputs("30", "LoadImage")["image"] == uploaded["pose"])
+            )
+            and inputs("50", "LoadImage")["image"] == uploaded["identity"]
+        ):
+            raise ValueError("incomplete conditioning links")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PictoraStudioError("Master Pose + Identity graph check failed. Nothing was queued.") from exc
+
+
+def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], *, owner_authorized: bool, output_root: Path = JOB_ROOT, master_pair: Mapping[str, Any] | None = None) -> dict[str, Any]:
     if owner_authorized is not True:
         raise PictoraStudioError("confirm rights or permission for the source and reference images")
-    if set(references) - {"source", "mask", "pose", "identity", "composition", "face_reference"}:
+    # PICTORA_LOCKED_DEPTH_REPLAY_V1
+    # PICTORA_EDITABLE_DEPTH_V1
+    depth_pose = settings.get("locked_depth_pose")
+    exact_depth = settings.get("locked_depth_replay")
+    if depth_pose is not None and exact_depth is not None:
+        raise PictoraStudioError("Choose editable depth or exact replay, not both.")
+    depth_replay = depth_pose if depth_pose is not None else exact_depth
+    # PICTORA_CHARACTER_STUDIO_V1: server resolves requested IDs against the
+    # installed catalogue. Client text never masquerades as verified control.
+    studio_depth = settings.get("character_studio_depth")
+    studio_choices = None
+    if studio_depth is not None:
+        if depth_pose is None:
+            raise PictoraStudioError("Character Studio depth selections require the editable verified-depth lane.")
+        required = {"route", "identity", "pose", "camera", "wardrobe", "expression", "setting", "style"}
+        if not isinstance(studio_depth, dict) or set(studio_depth) != required:
+            raise PictoraStudioError("Malformed Character Studio selection. Nothing queued.")
+        if studio_depth["route"] != "depth" or studio_depth["pose"] != "kneel_upright_open_00003_v1" or studio_depth["camera"] != "front_kneel":
+            raise PictoraStudioError("The validated depth map only supports the upright front kneel camera.")
+        catalogue_path = ROOT / "sites/pictora-image-editor/character-studio-catalog.json"
+        catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+        if catalogue.get("schema") != "dio.pictora.character_studio.catalog.v1":
+            raise PictoraStudioError("Unexpected Character Studio catalogue schema.")
+        studio_choices = {}
+        for choice_key, group_key in (("wardrobe", "wardrobes"), ("expression", "expressions"),
+                                      ("setting", "settings"), ("style", "styles")):
+            ids = [row for row in catalogue[group_key] if row.get("id") == studio_depth[choice_key]]
+            if len(ids) != 1 or not isinstance(ids[0].get("text"), str):
+                raise PictoraStudioError(f"Unrecognized Character Studio {choice_key} selection.")
+            studio_choices[choice_key] = ids[0]["text"]
+        identity_id = studio_depth["identity"]
+        if identity_id not in ("canon_pictora", "legacy_backup"):
+            raise PictoraStudioError("Unrecognized Character Studio identity selection.")
+        studio_choices["identity"] = catalogue["identity"][identity_id]
+        for name, text in studio_choices.items():
+            if len(text) > 1900 or not text.strip() or any(ord(c) < 32 and c not in "\n\t" for c in text):
+                raise PictoraStudioError(f"Invalid Character Studio {name} text.")
+    depth_style = depth_wardrobe = "baseline"
+    depth_identity = "canon065"
+    if depth_pose is not None:
+        if settings.get("mode") != "generate" or settings.get("checkpoint") != "nudeFashionV1Krea2_v10_full_bf16.safetensors":
+            raise PictoraStudioError("00003 depth requires Generate mode and the tested Krea2 checkpoint.")
+        depth_style = settings.get("depth_style", "baseline")
+        depth_wardrobe = settings.get("depth_wardrobe", "baseline")
+        depth_identity = settings.get("depth_identity", "canon065")
+        if (depth_style not in ("baseline", "crimson", "soft")
+            or depth_wardrobe not in ("baseline", "tailored", "cloak")
+            or depth_identity not in ("canon065", "off")):
+            raise PictoraStudioError("Unknown depth style, wardrobe or identity option.")
+    if depth_replay is not None:
+        if depth_replay != "kneel_upright_open_00003_v1":
+            raise PictoraStudioError("Unknown locked depth replay.")
+        if references or locals().get("master_pair") is not None:
+            raise PictoraStudioError("Clear attached references and catalogue pairs before replaying the locked depth preset.")
+        asset_dir = ROOT / "deliverables/pictora_image_editor/locked-depth/kneel_upright_open_00003_v1"
+        depth_path = asset_dir / "depth.png"
+        graph_path_locked = asset_dir / "workflow.api.json"
+        if _sha(depth_path) != "6e7d794801c614e61862ba37d0c9d85110c5d2376bdee74105f4e04d9c4788b0" or _sha(graph_path_locked) != "01c7654823f5dbd3f8192af3a7783873895f32624e64cc60320e98c92ad1bc26":
+            raise PictoraStudioError("Locked depth assets do not match the installed preset.")
+        locked_workflow = json.loads(graph_path_locked.read_text(encoding="utf-8"))
+        if depth_pose is not None:
+            prompt_node = locked_workflow["10"]["inputs"]
+            prompt_text = prompt_node["text"]
+            old_wardrobe = "Keep the matching black floral-lace lingerie, fine straps and scalloped trim."
+            old_finish = (
+                "Deep crimson studio backdrop with a subtle floor reflection. "
+                "Keep the outfit black and let the red come from the eyes and lighting. "
+                "anime style, clean glossy anime, sharp lineart, cel-shaded, polished anime art, vivid red ambient lighting"
+            )
+            if prompt_text.count(old_wardrobe) != 1 or prompt_text.count(old_finish) != 1:
+                raise PictoraStudioError("Locked depth prompt layout is unexpected.")
+            if depth_wardrobe != "baseline":
+                prompt_text = prompt_text.replace(old_wardrobe, {
+                    "tailored": "A tailored black velvet jacket over an ivory high-neck blouse and fitted black trousers, ungloved hands.",
+                    "cloak": "A fitted charcoal tunic and dark trousers under a black cloak draped behind the arms.",
+                }[depth_wardrobe], 1)
+            if depth_style != "baseline":
+                prompt_text = prompt_text.replace(old_finish, {
+                    "crimson": "Glossy anime finish inspired by the crimson studio reference, with layered soft facial gradients, clear catchlights, crisp lineart, polished cel shading, and deep crimson rim lighting above a subtly reflective floor.",
+                    "soft": "Clean anime lineart and soft cel shading, softly lit face, neutral charcoal studio backdrop and restrained rim lighting.",
+                }[depth_style], 1)
+            if depth_wardrobe != "baseline":
+                prompt_text = prompt_text.replace("Keep the outfit black and let the red come from the eyes and lighting. ", "", 1)
+            if studio_choices is not None:
+                # A verified map remains node 50 -> 52 -> 54, even when the
+                # independent text layers change. Camera/pose cannot override it.
+                prompt_text = prompt_text.replace(old_wardrobe, studio_choices["wardrobe"], 1)
+                prompt_text = prompt_text.replace(old_finish, studio_choices["style"], 1)
+                prompt_text += ", " + ", ".join((studio_choices["identity"],
+                    studio_choices["expression"], studio_choices["setting"]))
+                if len(prompt_text) > 4000:
+                    raise PictoraStudioError("Character Studio combined prompt exceeds the 4000-character limit.")
+            prompt_node["text"] = prompt_text
+            if depth_identity == "off":
+                locked_workflow["90"]["inputs"]["model"] = ["54", 0]
+                del locked_workflow["41"]
+        settings = {("locked_depth_pose" if depth_pose is not None else "locked_depth_replay"): depth_replay,
+                    "depth_style": depth_style, "depth_wardrobe": depth_wardrobe, "depth_identity": depth_identity,
+                    **({"character_studio_depth": dict(studio_depth)} if studio_depth is not None else {}),
+                    "mode": "generate",
+                    "checkpoint": locked_workflow["2"]["inputs"]["unet_name"],
+                    "prompt": locked_workflow["10"]["inputs"]["text"],
+                    "negative_prompt": locked_workflow["11"]["inputs"]["text"],
+                    "width": 512, "height": 768, **{
+                       key: locked_workflow["90"]["inputs"][key]
+                       for key in ("seed", "steps", "cfg", "denoise", "scheduler")
+                    }, "sampler": locked_workflow["90"]["inputs"]["sampler_name"]}
+        info = _object_info()
+        for node in locked_workflow.values():
+            if node["class_type"] not in info:
+                raise PictoraStudioError("ComfyUI node missing: " + node["class_type"])
+        for node_id, field in (("2","unet_name"), ("1","vae_name"), ("3","clip_name"),
+                               ("53","lora_name"), ("41","lora_name")):
+            if node_id not in locked_workflow:
+                continue
+            node = locked_workflow[node_id]
+            spec = info[node["class_type"]].get("input", {})
+            schema = spec.get("required", {}).get(field) or spec.get("optional", {}).get(field)
+            if schema and isinstance(schema[0], list) and node["inputs"][field] not in schema[0]:
+                raise PictoraStudioError("ComfyUI weight missing: " + node["inputs"][field])
+    if set(references) - {"source", "mask", "pose", "pose_map", "identity", "composition", "face_reference"}:
         raise PictoraStudioError("unsupported reference image role")
+    if "pose_map" in references and "pose" not in references:
+        raise PictoraStudioError("a precomputed DWPose map requires its paired pose reference")
+    if "pose_map" in references and master_pair is None:
+        raise PictoraStudioError("precomputed DWPose maps require a verified Master Pose + Identity pair")
     for path in references.values():
         _validate_image(path)
     capabilities = discover_studio()
@@ -1470,6 +1674,10 @@ def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], 
     )
     if selected_profile is None:
         raise PictoraStudioError("selected model does not have a Pictora profile")
+    if master_pair is not None:
+        _require_master_pair_profile(settings, selected_profile)
+        if not {"pose", "identity"} <= set(master_pair) or not {"pose", "identity"} <= references.keys():
+            raise PictoraStudioError("Master Pose + Identity requires both verified images.")
     model_terms = selected_profile.get("terms") or {}
     local_checkpoint_sha256 = _local_checkpoint_sha256(checkpoint)
     expected_checkpoint_sha256 = model_terms.get("source_file_sha256")
@@ -1551,14 +1759,43 @@ def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], 
             }
             for role, path in copied.items()
         }
+    if master_pair is not None:
+        for role in ("pose", "identity"):
+            if original_sources[role]["sha256"] != master_pair[role]["sha256"]:
+                raise PictoraStudioError(f"Master {role} hash changed before submission.")
     uploaded: dict[str, str] = {}
     source_receipts = []
     for role, path in copied.items():
         uploaded[role], receipt = _comfy_name(path, job_id)
         source_receipts.append(receipt)
-    workflow = build_workflow(settings, uploaded=uploaded, capabilities=capabilities)
+    if depth_replay is not None:
+        staged_depth = inputs / "depth.png"
+        shutil.copy2(depth_path, staged_depth)
+        if _sha(staged_depth) != "6e7d794801c614e61862ba37d0c9d85110c5d2376bdee74105f4e04d9c4788b0":
+            raise PictoraStudioError("Copied depth map failed verification.")
+        map_name, map_receipt = _comfy_name(staged_depth, job_id)
+        source_receipts.append(map_receipt)
+        original_sources["depth"] = {"filename": staged_depth.name, "sha256": map_receipt["sha256"]}
+        workflow = locked_workflow
+        workflow["50"]["inputs"]["image"] = map_name
+        workflow["92"]["inputs"]["filename_prefix"] = "pictora_studio"
+    else:
+        workflow = build_workflow(settings, uploaded=uploaded, capabilities=capabilities)
     family = str((selected_profile or {}).get("family") or "unknown")
     used_controls: dict[str, Any] = {}
+    if depth_replay is not None:
+        used_controls["locked_depth"] = {
+            "preset": depth_replay, "depth_sha256": "6e7d794801c614e61862ba37d0c9d85110c5d2376bdee74105f4e04d9c4788b0",
+            "comfy_input": map_name, "control_image_node": "50",
+            "control_encoder_node": "52", "control_apply_node": "54",
+            "identity_lora_node": "41" if depth_identity == "canon065" else None,
+            "sampler_node": "90",
+            "identity_lora_strength": 0.65 if depth_identity == "canon065" else 0.0,
+            "mode": "editable_depth" if depth_pose is not None else "exact_replay",
+            "style": depth_style, "wardrobe": depth_wardrobe, "identity": depth_identity,
+            **({"character_studio_choices": dict(studio_depth), "choice_validation": "catalogue_resolved_server_side", "camera": "front_kneel"}
+               if studio_depth is not None else {}),
+        }
     extension_asset_proofs: dict[str, Any] = {}
     control_weight_proofs: dict[str, Any] = {}
     clip_vision_name = next(
@@ -1573,7 +1810,8 @@ def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], 
         controlnet_name = workflow["32"]["inputs"]["control_net_name"]
         used_controls["pose"] = {
             "controlnet": controlnet_name,
-            "preprocessor": "OpenposePreprocessor",
+            "input_kind": "precomputed_dwpose_map" if "pose_map" in copied else "reference_photo",
+            "preprocessor": "BYPASSED_PRECOMPUTED_MAP" if "pose_map" in copied else "OpenposePreprocessor",
         }
         control_weight_proofs["pose"] = {
             "controlnet": _model_asset_proof(controlnet_name, "controlnet"),
@@ -1636,6 +1874,31 @@ def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], 
             "lora": _model_asset_proof(identity_lora, "loras"),
             "clip_vision": _model_asset_proof(clip_vision_name, "clip_vision") if clip_vision_name else {"state": "MISSING"},
         }
+    pair_proof = None
+    if master_pair is not None:
+        pose_input_kind = "precomputed_dwpose_map" if "pose_map" in uploaded else "reference_photo"
+        _verify_master_pair_graph(workflow, uploaded, pose_input_kind=pose_input_kind)
+        graph_path = job_dir / "MASTER_PAIR_WORKFLOW.json"
+        graph_path.write_text(json.dumps(workflow, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        pair_proof = {
+            "references": {role: {**master_pair[role], "sha256": original_sources[role]["sha256"]}
+                           for role in ("pose", "identity")},
+            "workflow": {"path": graph_path.name, "sha256": _sha(graph_path)},
+            "sampler_links_verified": True,
+        }
+        if master_pair.get("schema") == "dio.pictora.master_conditioning.v8":
+            pair_proof["schema"] = master_pair["schema"]
+            pair_proof["resolver"] = master_pair["resolver"]
+            pair_proof["pose_skeleton"] = {
+                "filename": master_pair["pose"]["skeleton_filename"],
+                "sha256": master_pair["pose"]["skeleton_sha256"],
+                "input_kind": pose_input_kind,
+                "preprocessor": "BYPASSED_PRECOMPUTED_MAP",
+            }
+            pair_proof["pose_metadata"] = {
+                key: master_pair["pose"][key]
+                for key in ("label", "variant", "hand_detection", "camera_framing", "approval", "commercial_clearance")
+            }
     comfy_dir = job_dir / "comfy"
     submitted = pictora_organ.submit(workflow, output_dir=comfy_dir, owner_authorized=True, source_receipts=source_receipts)
     collected = pictora_organ.collect(submitted["job_id"], output_dir=comfy_dir, timeout_seconds=900)
@@ -1667,5 +1930,7 @@ def run_studio_job(settings: Mapping[str, Any], references: Mapping[str, Path], 
         "final_output": {"path": str(output.relative_to(job_dir)), "sha256": _sha(output), "bytes": output.stat().st_size},
         "human_review_required": True, "release_authorized": False, "remote_processing": False,
     }
+    if pair_proof is not None:
+        receipt["master_conditioning"] = pair_proof
     (job_dir / "PICTORA_STUDIO_RECEIPT.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n")
     return receipt

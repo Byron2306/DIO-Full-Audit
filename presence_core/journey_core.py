@@ -234,7 +234,16 @@ def available_actions(case: dict[str, Any]) -> list[str]:
     stage = str(case.get("stage") or "NEW_LEAD")
     if stage not in _AVAILABLE_ACTIONS:
         raise ValueError(f"unknown customer case stage: {stage}")
-    return list(_AVAILABLE_ACTIONS[stage])
+    actions = list(_AVAILABLE_ACTIONS[stage])
+    if stage == "QUOTE_READY":
+        commercial = case.get("commercial") or {}
+        quote = ((commercial.get("quote_result") or {}).get("quote") or {})
+        acceptance = commercial.get("customer_acceptance") or {}
+        if quote.get("presentation_authority") is True and quote.get("quote_truth_sha256") and not acceptance.get("accepted_at"):
+            actions.append("ACCEPT_QUOTE")
+        if acceptance.get("accepted_at") and not commercial.get("invoice_id"):
+            actions.append("SUBMIT_BILLING_DETAILS")
+    return actions
 
 
 @serialized_case_write

@@ -238,6 +238,33 @@ def build_fulfilment_request(
     scope = _canonical_scope(case)
     quote = _canonical_quote(case, scope)
     settlement = _canonical_settlement(case, quote)
+    batch = ((case.get("final_order") or {}).get("batch_intake") or {})
+    if batch.get("expected_document_count"):
+        from .customer_batch_intake import verify_accepted_batch_source
+        receipt = deepcopy(batch.get("custody_review_receipt") or {})
+        receipt_hash = receipt.pop("receipt_sha256", None)
+        if (batch.get("custody_review_approved") is not True
+            or len(batch.get("source_attachment_ids") or []) != int(batch["expected_document_count"])
+            or receipt_hash != _canonical_hash(receipt)
+            or receipt.get("quote_truth_sha256") != quote.get("quote_truth_sha256")
+            or receipt.get("verified_page_count") != batch.get("verified_page_count")):
+            raise ValueError("verified accepted batch custody is required before fulfilment")
+        reviewed = {row.get("attachment_id"): row for row in receipt.get("source_evidence") or [] if isinstance(row, dict)}
+        current = {row.get("attachment_id"): row for row in case.get("attachments") or [] if isinstance(row, dict)}
+        if set(reviewed) != set(batch.get("source_attachment_ids") or []):
+            raise ValueError("accepted batch source list changed after custody review")
+        for aid, evidence in reviewed.items():
+            source = current.get(aid) or {}
+            scan = source.get("clamav_scan") or {}
+            if (source.get("sha256") != evidence.get("sha256")
+                or source.get("state") != "quarantined"
+                or source.get("safe_to_parse") is not False
+                or source.get("safe_to_execute") is not False
+                or scan.get("result") != "NO_DETECTION"
+                or scan.get("source_sha256") != source.get("sha256")
+                or scan.get("scanner_copy_sha256") != source.get("sha256")):
+                raise ValueError("accepted batch custody changed after review")
+            verify_accepted_batch_source(state_root, source)
     profile = _validate_execution_profile(
         execution_profile,
         journey_product_id=str(case.get("product_id") or ""),

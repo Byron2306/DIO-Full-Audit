@@ -19,19 +19,45 @@ The catalog is a collection of 68 named customer products. Each product has a de
 - All **68/68 catalog offers** have a customer-packet contract and a verified full-pipeline route in the qualification snapshot.
 - The current dispositions are **56 held executions** and **12 bounded paid-pilot candidates requiring human review**. The 12 offers represent nine distinct capabilities because some Studio offers share an underlying service.
 - The catalog has **0/68 independent professional sign-offs**. The route evidence demonstrates bounded execution and artifact integrity; it does not establish customer acceptance, willingness to pay, market validation, or professional approval.
-- The most recent qualification build records **5,459 evidence artifacts, zero missing evidence files, and zero declared hash mismatches**. Those checks establish file presence and declared-byte integrity, not the factual truth of customer statements or the substantive correctness of every generated conclusion.
+- The most recent qualification build records **5,800 evidence artifacts, zero missing evidence files, and zero declared hash mismatches**. It includes the latest V13 Evidex workshop reconciliation and the Sophia supplied-reference binding review. Those checks establish file presence and declared-byte integrity, not the factual truth of customer statements or the substantive correctness of every generated conclusion.
 
 Treat a held execution as a reviewable draft. Products remain subject to their domain-specific owner, customer, educator, accessibility, legal, or other specialist review. A successful route or renderer receipt does not authorize publication, advice, scoring, accreditation, external action, or classroom use.
 
 ### HOMS randomized exam candidates
 
-The saved [HOMS Grades 1–12 candidate bundle](deliverables/homs_best_randomized_exam_candidates_20261104_v2/README.md) contains the selected exam and marking-memo PDFs, editable DOCX files, educator item-review sheets, package receipts, a portable copy of the exact selection manifest, and an offline index. Its [candidate ZIP](deliverables/homs_best_randomized_exam_candidates_20261104_v2/HOMS_RANDOMIZED_EXAM_CANDIDATES_GRADES_01_12.zip) is bound to seed `20261101` and current grade-route receipts. Selection uses the corrected Grade 1–12 batch and the documented source-owned corrections; it is not an independent academic ranking. Rebuild the ZIP from the saved source bundle with `.venv/bin/python scripts/package_homs_best_exam_candidates.py`.
+The current [HOMS Grades 1–12 candidate bundle](deliverables/homs_best_randomized_exam_candidates_20261105_v4/README.md) contains the regenerated exam and marking-memo PDFs, editable DOCX files, educator item-review sheets, package receipts, and an offline index. Its [candidate ZIP](deliverables/homs_best_randomized_exam_candidates_20261105_v4/HOMS_RANDOMIZED_EXAM_CANDIDATES_GRADES_01_12.zip) is bound to randomized seed `20261101` and the source-fix customer-route receipt. Grade 12 Question 1.1 previously referred to ingredient information missing from its case. The source now gives a fictional recipe (mango and added sugar) and a conflicting draft label, asks learners to apply the Consumer Protection Act trade-description rule, and requires verification before reaching a legal conclusion. Its eight one-mark memo criteria are tied to those printed facts. Grade 2's memo accepts grammatically valid singular determiners; Grade 7 Question 1.5 explicitly requests the case facts its rubric scores. These are source-owned corrections and artifact selection, not independent academic ranking. Rebuild the customer routes with `.venv/bin/python scripts/run_homs_exam_customer_grade_batch.py --out acceptance_runs/68-product-sellability-20261027/HOMS_EXAM_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V2`, then package using `.venv/bin/python scripts/build_homs_current_candidate_bundle_v4.py`.
 
-All twelve pairs are drafts. Question-level CAPS references do not prove full-year curriculum coverage or classroom suitability. In particular, Grade 12 is explicitly a 50-mark focused assessment on selected topics, not a full Grade 12 CAPS examination. Educator item decisions are blank, independent moderation has not been issued, and classroom release is not authorized. The local batch receipt is `acceptance_runs/68-product-sellability-20261027/HOMS_EXAM_CUSTOMER_GRADE_BATCH_20261104_V45/HOMS_EXAM_CUSTOMER_GRADE_BATCH_RECEIPT.json`; the [customer product runbook](docs/customer_products/RUNBOOK.md) explains the assessment route and review gates.
+All twelve pairs are drafts. The current [content audit](acceptance_runs/68-product-sellability-20261027/HOMS_RANDOM_GRADE_EXAM_SET_CONTENT_AUDIT_20261102.json) verified each randomized grade/subject assignment, exam and memo bytes, mark totals, embedded data tables, and printable PDFs against their receipts. The [question-level CAPS alignment](deliverables/homs_random_grade_exam_set_20261101/CAPS_QUESTION_ALIGNMENT_ALL_GRADES_20261101.json) binds 60 question mappings to byte-verified official sources; the [educator excerpt review](deliverables/homs_random_grade_exam_set_20261101/caps_source_excerpt_reviews_20261105_v30/index.html) places 68 cited source-page excerpts beside those items. The HOMS Moderate batch passed its mechanical pre-moderation in all 12 grades (`acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_RECEIPT.json`), while its independent moderation decision remains `NOT_ISSUED`. The current HOMS Curriculum randomized spine run covers all 12 assigned grades, preserves 60 candidate mappings and holds one deliberately mismatched topic per grade for owner review (`acceptance_runs/68-product-sellability-20261027/HOMS_CURRICULUM_RANDOMIZED_SPINE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1/index.html`). Grade 12 is explicitly a 50-mark focused assessment on selected topics, not a full Grade 12 CAPS examination. Educator item decisions remain blank, term fit is not inferred, and classroom release is not authorized. The [customer product runbook](docs/customer_products/RUNBOOK.md) explains the assessment route and review gates.
+
+### Evidex EvidenceOps workshop reconciliation
+
+The controlled [workshop reconciliation package](acceptance_runs/68-product-sellability-20261027/EVIDEX_WORKSHOP_RECONCILIATION_DEMO_20261105_V13/) exercises the discrepancy in the Evidex EvidenceOps example: a claim of 14 workshops, attendance sheets reporting 12, and an email summary mentioning two additional workshops. The review keeps the email-only count as an unverified secondary lead. It records `-2` as raw number subtraction, leaves the scope-comparable difference unset when dates and population are absent, and labels `12 + 2 = 14` a numerical bridge only. It asks for the original email and dated event-level records needed to establish period, population, overlap, and distinctness. An embedded instruction in one source record is quarantined from analysis.
+
+The [customer DOCX](acceptance_runs/68-product-sellability-20261027/EVIDEX_WORKSHOP_RECONCILIATION_DEMO_20261105_V13/customer_delivery/customer-f45a26622dc6667cd871ce12-en.docx), [HTML review](acceptance_runs/68-product-sellability-20261027/EVIDEX_WORKSHOP_RECONCILIATION_DEMO_20261105_V13/customer_delivery/customer-f45a26622dc6667cd871ce12-en.html), and [locally generated SVG diagram](acceptance_runs/68-product-sellability-20261027/EVIDEX_WORKSHOP_RECONCILIATION_DEMO_20261105_V13/local_svg_visuals/reconciliation-01.svg) are bound into the package receipt. The V13 execution record reports six hash-verified source files, five hash-verified customer artifacts, and ten of ten explicit acceptance checks passing. Format Core reports semantic completeness for both DOCX and HTML. This is still a synthetic controlled example: no workshop delivery, email authenticity, source truth, independent support adjudication, customer acceptance, or release is established. Rebuild it with `.venv/bin/python scripts/run_evidex_workshop_reconciliation_demo.py`.
+
+### Sophia Research supplied-reference binding
+
+The current [reference-binding review](acceptance_runs/68-product-sellability-20261027/SOPHIA_REFERENCE_BINDING_REVIEW_20261105_V1/REFERENCE_BINDING_VALIDATION.md) closes a packet-ingestion gap: Sophia’s native route now receives a separately supplied `SOURCES/references.txt` only after its bytes match the customer packet manifest, then rechecks the same SHA-256 at review time. The controlled synthetic run sees both supplied references and correctly marks them as listed but uncited, so the audit is `needs_revision` rather than `no_reference_material`. The customer packet remains held for human review. The local reasoned-review endpoint was unavailable during this run; reference binding and deterministic citation checks passed, while academic reasoning and source truth remain unverified.
+
+### FundingFinder current submission-channel evidence
+
+The current [Services SETA DG-03 customer route](acceptance_runs/68-product-sellability-20261027/FUNDINGFINDER_SERVICESETA_CUSTOMER_ROUTE_20261105_V12/) captures the official window page and three supporting official documents through pinned HTTPS retrieval, and binds the source hashes into its customer package. It separates the extended **15 November 2026** stated deadline from the current application-channel state: the official [3 November notice](https://serviceseta.org.za/update-on-the-2026-27-funding-windows/) says the application systems are unavailable and applications cannot currently be submitted. The route records that status as `unavailable`, source-bound to `DG03-UPDATE`, and gives a monitoring/preparation action; portal availability is no longer misrepresented as an applicant document requirement.
+
+The route uses a synthetic applicant, leaves all six eligibility checks unresolved, and does not certify eligibility, guarantee an award, or submit an application. Its result is current source-backed screening evidence, not an eligibility opinion or customer acceptance. The reproducible route is `.venv/bin/python scripts/run_fundingfinder_services_seta_candidate_v12.py`.
+
+### Document Studio Edit · source-bound corrections and review
+
+The current synthetic [Document Studio Edit V9 run](acceptance_runs/68-product-sellability-20261027/DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261105_V9/) exercises grammar correction, requested heading consistency, terminology preservation and redline review. When the local model left two explicit heading changes unchanged, the pipeline now applies those exact customer-provided revisions only when paragraph identity, original text and source SHA-256 match. The receipt preserves the provider draft separately from those revisions. A deterministic check confirms the three requested heading outputs and protected source terms; the [technical-editor workspace](acceptance_runs/68-product-sellability-20261027/DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261105_V9/DOCUMENT_STUDIO_EDIT_TECHNICAL_REVIEW.html) and [review pack](acceptance_runs/68-product-sellability-20261027/DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261105_V9/document_studio/CUSTOMER-DSE-20261105-V9/CUSTOMER-DSE-20261105-V9_DOCUMENT_STUDIO_REVIEW_PACK.zip) keep all eight editorial decisions pending. Provider edits with missing or contradictory classifications are explicitly flagged for a technical editor. The source material is synthetic; credentials and editorial quality have not been independently reviewed, the client has not approved the copy, and release remains unauthorized. Rebuild the route and review workspace with `.venv/bin/python scripts/run_document_studio_edit_customer_v9.py` and `.venv/bin/python scripts/build_document_studio_edit_review_workspace_v9.py`.
 
 ### Recent campaign accessibility improvement
 
 Campaign Lab now includes SRT and WebVTT sidecars for its landscape explainer and vertical short. The caption cues use exact text and audio durations from the local Pocket TTS receipts, and the local review workspace loads the English WebVTT tracks. Timing follows the renderer's scene order and 0.30-second per-scene audio padding; it is not phoneme-level alignment. Human review of synchronization, text, and reading speed is still required before publication. The portable [caption sidecar package](deliverables/campaign_lab_caption_sidecars_20261104/README.md) contains the tracks and provenance receipt. The local review workspace is generated by `scripts/build_campaign_lab_customer_review.py`.
+
+### Campaign Lab multi-brief and revision proof
+
+The current [multi-brief evidence package](acceptance_runs/68-product-sellability-20261027/CAMPAIGN_LAB_MULTI_BRIEF_PROOF_20261105_V2/CAMPAIGN_LAB_MULTI_BRIEF_EVIDENCE.json) links three distinct source-bound briefs: Moya Community Clinic, Koru Repair Cooperative, and Tandem Primary Reading Circle. Each route renders two video formats, keeps ten source fields bound to the supplied brief, and records media hashes. Their locally created PNG/SVG artwork contains no baked-in campaign copy, allowing the renderer to place its headlines without duplicating source-image text. The briefs and claims are synthetic; they establish no real customer outcomes or image rights.
+
+The [operator revision receipt](acceptance_runs/68-product-sellability-20261027/CAMPAIGN_LAB_OPERATOR_REVISION_20261105_V3/CAMPAIGN_LAB_OPERATOR_REVISION_EVIDENCE.json) records a controlled accent-color change from `#C87935` to `#E6A34B` against the repair cooperative campaign. The baseline receipt is hash-bound, all ten source-bound fields and the source text remain unchanged, and no factual rewrite is permitted by this revision. The revision has not been accepted by a customer. All outputs remain held for human review; publication and advertising spend remain disabled. The proof generator is `scripts/run_campaign_lab_multi_brief_proof_v1.py`; the source-bound revision route is `scripts/run_campaign_lab_operator_revision_demo.py`.
 
 ### Remaining qualification work
 
@@ -40,6 +66,7 @@ The qualification ledger keeps these open rather than treating successful execut
 - obtain independent expert and customer acceptance of pilot examples, and establish willingness to pay;
 - secure proficient Afrikaans review;
 - resolve HOMS Assess point-level reasoning and marking quality through educator adjudication;
+- compare Evidex claim reconciliation against consented real customer cases, original records, and expert adjudications; the synthetic workshop package tests extraction and arithmetic only;
 - establish current native-extension product identity and commercial validation;
 - obtain actual source records, accepted mappings, and professional interpretation for PromotionProof and CPDProof;
 - address the historical full-repository test failures recorded in the audit report.
@@ -343,7 +370,10 @@ facts, pricing authorization or permission to execute work. Follow-up messages
 and uploads reuse the case's existing Presence intake reference where possible.
 Duplicate intake records are marked as superseded and retained for audit.
 
-An uploaded file remains in quarantine with parsing and execution disabled.
+An uploaded file is scanned by the local Seraph ClamAV container when the
+scanner is available. The scan is bound to the uploaded byte hash and its
+signature version; scanner failure leaves the file held. A clean result does
+not clear quarantine. Parsing and execution remain disabled.
 The system creates or reuses a `public_attachment_review` operator task linked
 to the case and attachment IDs, and records `ATTACHMENT_QUARANTINED` until an
 authorized review changes that state. A public chat cannot approve the sample
@@ -356,6 +386,23 @@ invented by the response.
 The customer case, intake and operator queue are separate records. Intake
 continuity does not mean a file passed security review, that a human opened it,
 or that a quote was issued. The web chat and public API run as user services:
+
+Once an operator-issued quotation is presented, the customer can accept that
+exact quote in the bound chat. Acceptance records the final order intake. When
+the BUSINESS invoice authority is set to `issue` and a billing name is already
+available (or the customer submits it in chat), Vesper issues the invoice from
+the accepted quote and returns a case-bound invoice link in that same chat.
+This does not send email, collect payment, or start fulfilment. Invoice links
+use conversation-scoped return tokens, and replaying the same accepted-order
+step retries an interrupted invoice return without duplicating the invoice.
+The web-chat service also runs a 20-second recovery loop for exact accepted
+quotes whose invoice issuance or chat return was interrupted. It applies the
+same acceptance, invoice-authority, approved payment-term, and billing-name
+checks as the live customer action. A recovery never sends email or creates
+payment or production authority. Quote pricing and terms remain operator
+decisions; governed price bands are references, not autonomous quotations.
+If no operator-issued quote, exact customer acceptance, billing name, or invoice
+authority exists, issuance remains held and the customer-facing status says why.
 
 ```bash
 systemctl --user status dio-vesper-web-repair.service dio-vesper-public-api.service
@@ -560,3 +607,8 @@ Expected acceptance token:
 ```text
 DIO_MEDIA_INCARNATION_READY
 ```
+### Vesper quote-to-invoice automation
+
+Vesper customer orders now retain one canonical case through the full commercial path: customer-stated scope and attachments, bounded sample review, operator-priced quotation, customer acceptance of that exact quote, billing details, issued invoice, and invoice return in the same bound web chat. The BUSINESS `invoice_authority` policy must be set to `issue`; the invoice is created only after an exact quote acceptance and a billing name are present. The returned invoice is linked to its case, quote, and final order. Email sending, payment collection, and production release are separate actions and are not triggered by this invoice automation.
+
+Sample review and malware scanning are separate evidence. A completed quotation-complexity review can record the DOCX structure and visual formatting needed to bound a quote while leaving the file in quarantine. A ClamAV `NO_DETECTION` result applies only to the scanned file hash and signature set; it does not establish safety, provenance, or production clearance. The operator dashboard displays the recorded sample review, duplicate upload receipts, governed price band, and the remaining quote gate. A completed sample review must not be shown as pending. The customer still sees the sample as quarantined until a separately authorized processing decision is made.

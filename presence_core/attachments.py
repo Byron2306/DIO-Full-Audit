@@ -3,6 +3,7 @@ import base64, hashlib, json, os, re, secrets
 from pathlib import Path
 from typing import Any
 from .state import now, write_json
+from .clamav_docker_scanner import scan_bytes_with_seraph_clamav
 
 ALLOWED_EXTENSIONS={'.pdf','.docx','.xlsx','.pptx','.csv','.txt','.png','.jpg','.jpeg'}
 BLOCKED_EXTENSIONS={'.exe','.com','.bat','.cmd','.sh','.ps1','.js','.mjs','.html','.htm','.svg','.zip','.7z','.rar','.docm','.xlsm','.pptm','.jar','.apk','.deb','.rpm'}
@@ -54,11 +55,16 @@ def validate_and_store_attachment(root:Path, conversation_id:str, attachment:dic
     blob=qdir/'content.blob'; blob.write_bytes(data)
     try: os.chmod(blob,0o600)
     except OSError: pass
+    # Scan every accepted upload at the shared intake boundary. A scanner
+    # outage is recorded as UNAVAILABLE and never clears quarantine or grants
+    # parsing/execution authority.
+    clamav_scan=scan_bytes_with_seraph_clamav(data)
     record={
         'schema':'dio.presence_attachment.v2','attachment_id':aid,'conversation_id':conversation_id,
         'state':'quarantined','quarantine_only':True,'safe_to_execute':False,'safe_to_parse':False,
         'original_file_name':name,'extension':ext,'mime_type':mime,'size_bytes':len(data),'sha256':actual_sha,
         'provider':attachment.get('provider'),'provider_file_id':attachment.get('provider_file_id'),
+        'clamav_scan':clamav_scan,'scan_state':str(clamav_scan.get('result') or 'UNAVAILABLE'),
         'created_at':now(),'blob_path':str(blob.relative_to(root)),
         'authority':{'automatic_processing':False,'operator_review_required':True}
     }

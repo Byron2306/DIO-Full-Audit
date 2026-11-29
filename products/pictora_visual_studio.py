@@ -36,6 +36,10 @@ def _slug(text: str) -> str:
 
 def find_candidate(*, product: str, context: str = "") -> tuple[Path, str] | None:
     """Return an existing local Pictora asset suitable for an internal preview."""
+    if product.casefold().startswith("evidex"):
+        # The organ banner is unrelated to evidence reconciliation; Evidex
+        # customer packs use their source-derived local diagrams instead.
+        return None
     if product == "homs_learning_studio":
         normalized = " ".join(context.casefold().split())
         subject = next((key for label, key in SUBJECTS.items() if label in normalized), None)

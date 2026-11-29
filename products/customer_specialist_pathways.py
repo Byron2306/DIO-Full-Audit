@@ -1697,8 +1697,31 @@ def build_evidex_customer_package(packet: Mapping[str, Any], output_dir: str | P
     blocks = [_heading('Claims and documentary leads'), _paragraph(review['scope']),
               _table(['Record','Exact supplied statement'], [[r['record_id'],r['text']] for r in review['source_records'] if r['record_id'] not in review['quarantined_record_ids']])]
     if review['quantity_comparisons']:
-        blocks += [_heading('Reported quantities to reconcile'),_table(['Claim','Declared quantity','Reported record quantity','Difference (comparable rows only)','Boundary'],
-                    [[r['claim_id'],r['declared_value'],r['reported_record_value'],r['difference'] if r['difference'] is not None else 'Not calculated',r['comparability']] for r in review['quantity_comparisons']])]
+        blocks += [_heading('Reported quantities to reconcile'),_table(['Claim','Declared quantity','Reported record quantity','Scope-comparable difference','Raw number delta (not evidence)','Scope comparable?','Boundary'],
+                    [[r['claim_id'],r['declared_value'],r['reported_record_value'],r['difference'] if r['difference'] is not None else 'Not calculated',r.get('reported_difference'),str(r.get('scope_comparable',r.get('declared_scope_match'))),r['comparability']] for r in review['quantity_comparisons']])]
+    if review.get('arithmetic_bridges'):
+        blocks += [_heading('Secondary reports that numerically bridge a gap'),
+                   _table(['Claim','Attendance report','Email-only addition','Arithmetic result','Verified?','What this does not prove'],
+                          [[r['claim_id'],r['attendance_reported_value'],r['email_only_additional_value'],r['state'],
+                            'No — delivery and distinctness unverified',r['conclusion']] for r in review['arithmetic_bridges']])]
+    if review.get('additional_reports'):
+        blocks += [_heading('Secondary reports (not supporting evidence)'),
+                   _table(['Source','Reported count','Classification','Candidate claim','Trust state'],
+                          [[r['record_id'],r['reported_value'],r['report_class'],r.get('candidate_claim_id') or 'Unassigned',r['trust_state']]
+                           for r in review['additional_reports']])]
+    diagram_receipts = []
+    for index, bridge in enumerate(review.get('arithmetic_bridges') or [], 1):
+        from products.evidex_reconciliation_diagram import render_workshop_reconciliation
+        visual = render_workshop_reconciliation(bridge, out / 'local_svg_visuals', stem=f'reconciliation-{index:02d}')
+        diagram_receipts.append({
+            'svg': str(visual['svg_path'].relative_to(out)), 'png': str(visual['png_path'].relative_to(out)),
+            'state': visual['state'], 'meaning': visual['meaning'],
+        })
+        blocks.append({
+            'type': 'figure', 'media_path': str(visual['png_path']),
+            'alt_text': f"Reported count comparison for {bridge['claim_id']}: claim {bridge['claimed_value']}, attendance report {bridge['attendance_reported_value']}, email-only mention {bridge['email_only_additional_value']}; arithmetic only, no verification.",
+            'caption': f"The email-only number numerically bridges the {bridge['reported_gap']}-workshop gap. Delivery, scope and distinctness remain unverified.",
+        })
     blocks += [_heading('Questions and records to obtain'),_table(['Record','Reviewer action'],[[r['record_id'],r['question']] for r in review['review_actions']]),
                _paragraph('Detailed requested evidence is listed in EVIDENCE_REQUESTS.csv. The underlying source records, engine output and supporting-document candidates remain available for review. No source assertion has been independently verified.')]
     result=_render('Evidex EvidenceOps',effective_packet,sources,blocks,out,render_pdf=render_pdf,
@@ -1706,7 +1729,12 @@ def build_evidex_customer_package(packet: Mapping[str, Any], output_dir: str | P
                             'full_evidex_pack_engine_invoked':True,'native_processing_receipt':native,'record_review':review,
                             'evidence_request_artifact':'EVIDENCE_REQUESTS.csv','evidence_request_count':len(review['review_actions']),
                             'evidence_file_count':len(attachment_manifest),'evidence_file_manifest':'EVIDEX_SOURCE_FILE_MANIFEST.json' if attachment_manifest else None,
+                            'local_svg_diagrams':diagram_receipts,
                             'original_evidence_files_preserved':len(attachment_manifest)==len(decoded_files)})
+    for visual in diagram_receipts:
+        for key, channel in [('svg', 'svg'), ('png', 'png')]:
+            path = out / visual[key]
+            result['outputs'].append({'path':visual[key], 'sha256':_sha(path.read_bytes()), 'channel':channel, 'bytes':path.stat().st_size})
     result['outputs'].append({'path':request_path.name,'sha256':_sha(request_path.read_bytes()),'channel':'csv','bytes':request_path.stat().st_size})
     _json(out/'CUSTOMER_PACKAGE_RECEIPT.json',result)
     return result

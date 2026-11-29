@@ -19,7 +19,8 @@ ASSESSMENT = PACK / "HOMS_GRADE_ASSESSMENT.json"
 RECEIPT = PACK / "HOMS_GRADE_EXAM_RECEIPT.json"
 REVIEW = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_GRADE12_BUSINESS_STUDIES_ACCURACY_REVISION_20261104.json"
 SOURCE_LABEL = "DBE CAPS Business Studies · fet_grade_10_12"
-OLD_ASSESSMENT_SHA256 = "89b427d2a0bb0fd155ca0e6c75f19cbf5dbc0d75105a7db8735add320d9b55c7"
+BASE_ASSESSMENT_SHA256 = "bddbcd43138767ebd3737a94f5f7b403adf4f657f44da414f3bfc16eecdbb8c8"
+REVISED_ASSESSMENT_SHA256 = "0a00ad8ee1dbf8d0f4a08761c9b46662d0567e258b4f69c2c12951cf290eac7c"
 
 
 def sha(path: Path) -> str:
@@ -28,7 +29,11 @@ def sha(path: Path) -> str:
 
 def main() -> None:
     assessment = json.loads(ASSESSMENT.read_text(encoding="utf-8"))
-    if sha(ASSESSMENT) != OLD_ASSESSMENT_SHA256:
+    current_hash = sha(ASSESSMENT)
+    if current_hash == REVISED_ASSESSMENT_SHA256:
+        print(json.dumps({"assessment_sha256": current_hash, "already_revised": True, "classroom_release_authorized": False}, indent=2))
+        return
+    if current_hash != BASE_ASSESSMENT_SHA256:
         raise SystemExit("Grade 12 Business Studies source changed; inspect before applying this revision.")
     assessment["exam_title"] = "Focused Grade 12 Business Studies Examination: Responsible Growth"
     assessment["duration_minutes"] = 60
@@ -42,21 +47,33 @@ def main() -> None:
         for section in assessment["sections"]
         for question in section["questions"]
     }
+    stimulus = assessment["sections"][0].get("stimulus", "")
+    if "The current recipe for one snack lists mango and added sugar" not in stimulus:
+        anchor = "A community group has also asked whether Koru can donate snacks to a youth event."
+        if stimulus.count(anchor) != 1:
+            raise SystemExit("Grade 12 stimulus anchor changed; inspect before applying this revision.")
+        assessment["sections"][0]["stimulus"] = stimulus.replace(
+            anchor,
+            "The current recipe for one snack lists mango and added sugar, but a draft packet label says "
+            "'100% mango — no added sugar'. The owners have not yet checked whether the draft matches "
+            "the recipe or applicable labelling requirements. " + anchor,
+            1,
+        )
     q11 = questions["1.1"]
     q11["prompt"] = (
         "1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. "
-        "Using the ingredient information in the case, explain how this law could affect Koru's label decisions, "
-        "state one check the owners should make before printing, and explain one possible effect of a misleading description. [8]"
+        "Using the stated recipe and draft label, explain how the Act's trade-description rule applies, identify "
+        "one check to complete before printing, and explain one possible effect of a misleading description. [8]"
     )
     q11["memo"] = [
-        {"point": "Names the Consumer Protection Act as relevant legislation.", "marks": 1},
-        {"point": "Classifies legislation as an external macro-environment influence.", "marks": 1},
-        {"point": "Explains that a trade description must not mislead consumers.", "marks": 1},
-        {"point": "Applies that principle to ingredient information on Koru's packet label.", "marks": 1},
-        {"point": "Explains that accurate information helps customers make informed choices.", "marks": 1},
-        {"point": "Gives a concrete check, such as comparing the label with the current recipe or production record.", "marks": 1},
-        {"point": "States that current, applicable food-labelling requirements should be checked before printing.", "marks": 1},
-        {"point": "Explains one possible consequence of a misleading description, such as a misled customer, complaint, loss of trust or legal risk.", "marks": 1},
+        {"point": "Identifies the Consumer Protection Act as relevant legislation and classifies legislation as an external macro-environment influence.", "marks": 1},
+        {"point": "Explains that the Act prohibits applying a trade description that is likely to mislead consumers.", "marks": 1},
+        {"point": "Uses the stated recipe evidence: mango and added sugar.", "marks": 1},
+        {"point": "Uses the draft label evidence: '100% mango — no added sugar'.", "marks": 1},
+        {"point": "Explains that the stated recipe and draft claim appear inconsistent and could mislead consumers about the ingredients.", "marks": 1},
+        {"point": "Identifies a pre-print check against the current recipe or production record and applicable labelling requirements.", "marks": 1},
+        {"point": "Explains one possible consumer or business effect, such as an uninformed choice, complaint, loss of trust or legal risk.", "marks": 1},
+        {"point": "Limits the conclusion appropriately: the actual recipe, final label and applicable requirements must be verified before deciding whether the description is unlawful.", "marks": 1},
     ]
 
     q13 = questions["1.3"]["memo"]
@@ -87,7 +104,7 @@ def main() -> None:
     receipt["review_history"] = receipt.get("review_history", []) + [{
         "event": "GRADE12_BUSINESS_STUDIES_SCOPE_AND_MARKING_REVISION",
         "created_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-        "reason": "Corrected a prior-year CAPS mapping in a Grade 12 paper; added positive, observable memo criteria and explicit focused-assessment scope disclosure.",
+        "reason": "Supplied the missing recipe/label evidence needed to answer Grade 12 Question 1.1; added a source-grounded marking boundary, retained observable one-mark criteria, and kept focused-assessment scope disclosure.",
     }]
     RECEIPT.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -98,7 +115,7 @@ def main() -> None:
         "randomization_seed": 20261101,
         "review_basis": "Question-level comparison against the byte-bound DBE CAPS Business Studies Grades 10–12 source and official Consumer Protection Act text.",
         "issues_corrected": [
-            {"question_id": "1.1", "issue": "Question was mapped to prior-year micro/market/macro knowledge although Grade 12 CAPS 100% examination guidance requires grade-specific content.", "correction": "Replaced with a Grade 12 Term 1 macro-environment application on the impact of legislation, using the Consumer Protection Act and label text."},
+            {"question_id": "1.1", "issue": "The stimulus supplied no ingredient list or label claim, so the requested label application could not be answered from the case.", "correction": "Added a fictional recipe and draft-label discrepancy, applied the Consumer Protection Act trade-description rule, and required verification before concluding unlawfulness."},
             {"question_id": "1.1", "issue": "The 50-mark/120-minute artifact could be mistaken for a full Grade 12 examination.", "correction": "Changed the recommended duration to 60 minutes and disclosed that this is a focused 50-mark paper, not the full Grade 12 CAPS examination."},
             {"question_ids": ["1.3", "1.4", "1.5"], "issue": "Some memo marks rewarded avoiding an error or used generic/non-observable criteria.", "correction": "Replaced those points with positive evidence-based checks, applications and business effects."},
         ],

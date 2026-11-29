@@ -13,13 +13,13 @@ PACK = ROOT / "deliverables/homs_random_grade_exam_set_20261101"
 ALIGNMENT = PACK / "CAPS_QUESTION_ALIGNMENT_ALL_GRADES_20261101.json"
 SET_RECEIPT = PACK / "GRADE_EXAM_SET_RECEIPT.json"
 PROMPT_REVISIONS = {
-    (12, "1.1"): "1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. Using the ingredient information in the case, explain how this law could affect Koru's label decisions, state one check the owners should make before printing, and explain one possible effect of a misleading description. [8]",
+    (12, "1.1"): "1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. Using the stated recipe and draft label, explain how the Act's trade-description rule applies, identify one check to complete before printing, and explain one possible effect of a misleading description. [8]",
     (10, "1.1"): "1.1 Distinguish distance and displacement, then calculate both for the trolley's first 6 s of motion. [8]",
     (10, "1.2"): "1.2 For the first 6 s, calculate the trolley's average velocity and average speed. State one difference between them. [9]",
     (4, "1.3"): "1.3 What fraction of the 192 seedlings is 48? Simplify it. Show how you simplify the fraction and check your answer. [6]",
     (7, "1.1"): "1.1 Classify these four items—fruit bought, cups bought, table fee, and money received from cups sold—as a production input, business expense, sales revenue, or all categories that apply. Explain why the fruit and table fee fit their categories. [6]",
     (3, "1.2"): "1.2 Use your total from Question 1.1 to put the bottle tops into bags of 6. Show a calculation or equal-groups drawing. State how many full bags you can make and whether any tops are left. [4]",
-    (3, "1.5"): "1.5 Name one 2-D shape with four straight sides and one object with that shape. [4]",
+    (3, "1.5"): "1.5 Name one 2-D shape with four straight sides. State how many straight sides it has. Give one object with a flat face of that shape, and say which is 2-D and which is 3-D. [4]",
     (4, "1.4"): "1.4 The class has 360 seeds and plants 145. Show the column subtraction, make any regrouping clear, and check your answer with addition. How many seeds remain? [7]",
     (4, "1.5"): "1.5 Each seedling needs 250 mL of water. For 8 seedlings, show the multiplication and the conversion calculation. Give the total in millilitres and litres. [6]",
     (10, "1.4"): "1.4 Assume the later acceleration stays constant at the value from Question 1.3 for a further 3 s, starting at +15 m·s⁻¹. Calculate the final velocity and signed displacement. Draw a velocity-time graph for this interval or show the trapezium area calculation, and state the direction. [11]",
@@ -46,7 +46,7 @@ COVERAGE_REVISIONS = {
     (4, "1.3"): "Forms 48/192, simplifies by dividing numerator and denominator by a common factor, and checks that one quarter of 192 is 48.",
     (7, "1.1"): "Distinguishes a material used to make the fruit cups from a business expense while recognizing the fruit purchase is both; classifies the table fee as an expense for market selling space.",
     (3, "1.2"): "Uses the previous item total to model equal groups of six, calculates quotient and remainder consistently with the learner's carried-forward total, and reports bags and unused tops; award method and result credit for consistent follow-through.",
-    (3, "1.5"): "Identifies a square or rectangle from the Grade 3 CAPS list, describes its four straight sides, and gives an object with that flat shape.",
+    (3, "1.5"): "Identifies a square or rectangle, states its four straight sides, gives an object with a matching flat face, and distinguishes the 2-D shape from the 3-D object.",
     (4, "1.5"): "Multiplies 250 mL by 8, then applies the Grade 4 CAPS relationship between litres and millilitres to express 2,000 mL as 2 L.",
     (4, "1.4"): "Uses a written three-digit subtraction with visible regrouping, place-value subtraction and an inverse addition check; marks now correspond to the requested calculation and verification steps.",
     (10, "1.4"): "Uses the later acceleration from Question 1.3 over a stated further 3 s, calculates final velocity, and finds signed displacement by drawing the data-based velocity-time trapezium or showing its area calculation; no pre-drawn graph is assumed.",
@@ -93,7 +93,7 @@ CAPS_PAGE_ADDITIONS = {
     (4, "1.5"): {"page_text_sha256": "pending-recompute", "physical_pdf_page": 93, "topic_terms_found": ["Grade 4 learners", "Convert between litres and millilitres"]},
 }
 COVERAGE_REVISIONS.update({
-    (12, "1.1"): "Applies the Grade 12 Term 1 macro-environment unit on the impact of recent legislation to Koru's ingredient label, using the Consumer Protection Act and a source-based requirement to avoid misleading trade descriptions.",
+    (12, "1.1"): "Applies the Grade 12 Term 1 macro-environment unit on the impact of recent legislation to an explicit recipe-versus-label discrepancy under the Consumer Protection Act trade-description rule, while preserving a verification boundary.",
     (7, "1.4"): "Connects unsold inventory, next-market stock planning, sales revenue and profit to Grade 7 Term 2 income/expenses/profit plus Term 3 buying/selling/profit and Entrepreneur’s Day; the practical freshness/safety considerations remain a case application.",
 })
 

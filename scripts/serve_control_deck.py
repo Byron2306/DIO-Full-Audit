@@ -419,11 +419,152 @@ def operate_mail(payload: dict[str, Any]) -> dict[str, Any]:
     intent_dir = ROOT / "state" / "mail_intents"
     path = intent_path(intent_dir, mail_intent_id)
     intent = read_json(path)
+
+    # Provider selection is a backend authority boundary.
+    # Dashboard button visibility must never be relied on.
+    if intent.get("send_state") in {
+        "sending", "sent", "submission_uncertain"
+    }:
+        raise ValueError(
+            "MAIL_DISPATCH_REFUSED: intent already submitted "
+            "or requires reconciliation"
+        )
+
+    if intent.get("brevo_review") and action in {
+        "outlook-draft", "approve-send"
+    }:
+        raise ValueError(
+            "MAIL_PROVIDER_REFUSED: intent is reserved for Brevo"
+        )
+
     if action == "reject":
         if payload.get("confirmed") is not True:
             raise ValueError("Mail rejection requires explicit operator confirmation.")
         result = reject_intent(mail_intent_id, intent_dir, EVENT_LOG)
         return {"status": "completed", "action": action, "result": result}
+    if action == "brevo-approve-send":
+        # No configuration change or browser flag may silently enable SMTP.
+        import os
+        if os.environ.get("DIO_BREVO_DISPATCH_ENABLED") != (
+            "EXPLICIT_OPERATOR_RELEASE_20261105"
+        ):
+            raise ValueError("BREVO_SEND_REFUSED: production release disabled")
+
+        if os.environ.get("DIO_BREVO_RELEASE_INTENT_ID") != mail_intent_id:
+            raise ValueError("BREVO_SEND_REFUSED: intent not individually released")
+
+        if payload.get("confirmed") is not True:
+            raise ValueError("BREVO_SEND_REFUSED: operator confirmation missing")
+
+        recipient = str(payload.get("expected_recipient") or "")
+        digest = str(payload.get("expected_content_sha256") or "")
+
+        if recipient != intent.get("recipient"):
+            raise ValueError("BREVO_SEND_REFUSED: recipient mismatch")
+
+        if len(digest) != 64 or any(
+            char not in "0123456789abcdef" for char in digest
+        ):
+            raise ValueError("BREVO_SEND_REFUSED: invalid review digest")
+
+        # Synthetic and reserved example destinations must never be sent.
+        domain = recipient.rpartition("@")[2].lower()
+        if (
+            not domain
+            or domain in {"example.com", "example.org", "example.net"}
+            or domain.endswith((".invalid", ".test", ".example", ".localhost"))
+        ):
+            raise ValueError("BREVO_SEND_REFUSED: test recipient")
+
+        if payload.get("recipient_confirmed") is not True:
+            raise ValueError("BREVO_SEND_REFUSED: recipient not confirmed")
+
+        require_policy("outbound_mail", "on", "Brevo external dispatch")
+
+        from experiments.vesper_recovery.v15.canonical_dispatch import (
+            CanonicalMailDispatch,
+        )
+        from experiments.vesper_recovery.v11.brevo_transport import (
+            submit as brevo_submit,
+        )
+
+        dispatcher = CanonicalMailDispatch(ROOT / "state")
+        try:
+            receipt = dispatcher.dispatch_reviewed_once(
+                mail_intent_id,
+                digest,
+                recipient,
+                brevo_submit,
+            )
+        except Exception as exc:
+            # The governor must retain any uncertain reservation.
+            # Do not retry here and do not expose SMTP credentials/errors.
+            raise ValueError(
+                "BREVO_DISPATCH_BLOCKED_OR_UNCERTAIN: inspect canonical "
+                "mail intent and governor ledger before further action"
+            ) from exc
+
+        return {
+            "status": "smtp_accepted",
+            "provider": "brevo",
+            "mail_intent_id": mail_intent_id,
+            "content_sha256": receipt["content_sha256"],
+            "delivery_state": "unconfirmed",
+            "automatic_retry": False,
+        }
+    if action == "brevo-preview":
+        require_policy("outbound_mail", "on", "Brevo preview")
+        from scripts.mail_dispatch_lock import mail_dispatch_lock
+        from experiments.vesper_recovery.v13.mail_contract import reviewed_snapshot
+        with mail_dispatch_lock(intent_dir, mail_intent_id):
+            current = read_json(path)
+            if current.get("provider_draft_id"):
+                raise ValueError("REFUSE: Outlook draft already bound")
+            review = reviewed_snapshot(current)
+            return {
+                "status": "preview_only",
+                "provider": "brevo",
+                "mail_intent_id": mail_intent_id,
+                "recipient": current["recipient"],
+                "subject": current["subject"],
+                "body": current["body"],
+                "purpose": current.get("purpose"),
+                "case_id": current.get("case_id"),
+                "quote_id": current.get("quote_id"),
+                "content_sha256": review["content_sha256"],
+                "external_send_authorized": False,
+            }
+    if action == "brevo-review":
+        if payload.get("confirmed") is not True:
+            raise ValueError("Explicit Brevo review confirmation required")
+        require_policy("outbound_mail", "on", "Brevo mail review")
+        from scripts.mail_dispatch_lock import mail_dispatch_lock
+        from experiments.vesper_recovery.v13.mail_contract import reviewed_snapshot
+        with mail_dispatch_lock(intent_dir, mail_intent_id):
+            current = read_json(path)
+            review = reviewed_snapshot(current)
+            if (
+                payload.get("expected_content_sha256")
+                != review["content_sha256"]
+            ):
+                raise ValueError(
+                    "REFUSE: mail changed since operator preview"
+                )
+            if current.get("provider_draft_id"):
+                raise ValueError("REFUSE: Outlook draft already bound to intent")
+            if current.get("brevo_review"):
+                if current["brevo_review"] != review:
+                    raise ValueError("REFUSE: existing Brevo review differs")
+            else:
+                current["brevo_review"] = review
+                write_json(path, current)
+        return {
+            "status": "reviewed",
+            "provider": "brevo",
+            "mail_intent_id": mail_intent_id,
+            "content_sha256": review["content_sha256"],
+            "external_send_authorized": False,
+        }
     if action == "outlook-draft":
         require_policy("outbound_mail", "on", "Outlook draft creation")
         graph = GraphClient(load_config(ROOT / "config" / "microsoft_graph.local.json"))
@@ -588,7 +729,12 @@ def operate_lingua(payload: dict[str, Any]) -> dict[str, Any]:
     return {"status": "crystallized", "action": action, "review_path": str(review_path), "receipt_path": str(receipt_path)}
 
 
+from scripts.control_deck_auth import authorize as authorize_operator
+
+
 class ControlDeckHandler(SimpleHTTPRequestHandler):
+    def _operator_authorize(self, mutable=False):
+        return authorize_operator(self, mutable=mutable)
     server_version = "DIOControlDeck/1.0"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -610,8 +756,18 @@ class ControlDeckHandler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             return
 
+    def do_HEAD(self) -> None:
+        if not self._operator_authorize():
+            return
+        self.send_response(405)
+        self.send_header("Allow", "GET, POST")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self) -> None:
         route = urlsplit(self.path).path
+        if not self._operator_authorize():
+            return
         if route == "/api/control/state":
             state = build_dashboard_state()
             write_json(ROOT / "dashboard" / "state.json", state)
@@ -622,10 +778,92 @@ class ControlDeckHandler(SimpleHTTPRequestHandler):
             return
         if route == "/":
             self.path = "/dashboard/index.html"
+            route = "/dashboard/index.html"
+
+        # Explicit public static surface, not the repository filesystem.
+        # API routes above remain independent of static file serving.
+        from urllib.parse import unquote
+        from pathlib import PurePosixPath
+
+        decoded = unquote(route)
+        parts = PurePosixPath(decoded).parts
+
+        if (
+            not decoded.startswith("/")
+            or ".." in parts
+            or "\\x00" in decoded
+            or "\\\\" in decoded
+        ):
+            self.send_json({"error": "static_path_forbidden"}, HTTPStatus.FORBIDDEN)
+            return
+
+        allowed_prefixes = (
+            "/dashboard/",
+            "/market_dashboard/",
+            "/sites/document-studio/",
+            "/sites/evidex/",
+            "/sites/homs/",
+            "/sites/product-classes/",
+            "/sites/sophia/",
+            "/sites/vamp/",
+        )
+        allowed_exact = {
+            "/dio-mobile-icon.svg",
+            "/manifest.webmanifest",
+            "/paid-reference.js",
+            "/vesper-intake.js",
+        }
+
+        allowed_route = (
+            decoded in allowed_exact
+            or any(decoded.startswith(prefix) for prefix in allowed_prefixes)
+        )
+
+        if not allowed_route:
+            self.send_json({"error": "static_path_forbidden"}, HTTPStatus.FORBIDDEN)
+            return
+
+        resolved_root = ROOT.resolve()
+        requested = Path(self.translate_path(self.path)).resolve()
+
+        # Reject symbolic-link escapes from the repository.
+        if not requested.is_relative_to(resolved_root):
+            self.send_json({"error": "static_path_forbidden"}, HTTPStatus.FORBIDDEN)
+            return
+
+        # Never serve directories as listings.
+        if requested.is_dir():
+            requested = requested / "index.html"
+            if not requested.is_file():
+                self.send_json({"error": "directory_listing_forbidden"}, HTTPStatus.FORBIDDEN)
+                return
+
+        # Serve only intended web-resource formats.
+        permitted_extensions = {
+            ".html", ".htm", ".css", ".js", ".mjs",
+            ".svg", ".png", ".jpg", ".jpeg", ".webp",
+            ".gif", ".ico", ".webmanifest", ".woff", ".woff2",
+        }
+
+        if requested.suffix.lower() not in permitted_extensions:
+            self.send_json({"error": "static_format_forbidden"}, HTTPStatus.FORBIDDEN)
+            return
+
+        if not requested.is_file():
+            self.send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+            return
+
+        # Do not expose a generated dashboard state snapshot as a file.
+        if requested.name == "state.json":
+            self.send_json({"error": "static_state_forbidden"}, HTTPStatus.FORBIDDEN)
+            return
+
         super().do_GET()
 
     def do_POST(self) -> None:
         route = urlsplit(self.path).path
+        if not self._operator_authorize(mutable=True):
+            return
         if route not in {"/api/control/policy", "/api/control/transaction/action", "/api/control/sophia/action", "/api/control/vamp/action", "/api/control/document-studio/action", "/api/control/product/action", "/api/control/campaign/action", "/api/control/market-campaign/action", "/api/control/market-command/action", "/api/control/creative-factory/action", "/api/control/lead/action", "/api/control/mail/action", "/api/control/video/action", "/api/control/prospect/action", "/api/control/lingua/action"}:
             self.send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
             return

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from sovereign_runtime import ollama_model, ollama_url, require_ollama_provider
@@ -206,6 +207,56 @@ def paragraphs_from_text(text: str) -> list[dict[str, str]]:
     return [{"paragraph_id": f"P{index}", "text": value} for index, value in enumerate(values, 1)]
 
 
+def paragraphs_from_source(path: Path) -> tuple[list[dict[str, Any]], str]:
+    """Extract source text while retaining DOCX title and heading roles."""
+    if path.suffix.lower() != ".docx":
+        text, parser = extract_document_text(path)
+        return paragraphs_from_text(text), parser
+
+    word_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    style_names: dict[str, str] = {}
+    with zipfile.ZipFile(path) as archive:
+        document_root = ET.fromstring(archive.read("word/document.xml"))
+        try:
+            styles_root = ET.fromstring(archive.read("word/styles.xml"))
+            for style in styles_root.iter(f"{{{word_ns}}}style"):
+                style_id = str(style.attrib.get(f"{{{word_ns}}}styleId") or "")
+                name = style.find(f"{{{word_ns}}}name")
+                if style_id and name is not None:
+                    style_names[style_id] = str(name.attrib.get(f"{{{word_ns}}}val") or style_id)
+        except KeyError:
+            pass
+
+    rows: list[dict[str, Any]] = []
+    for paragraph in document_root.iter(f"{{{word_ns}}}p"):
+        text = "".join(node.text or "" for node in paragraph.iter(f"{{{word_ns}}}t"))
+        value = re.sub(r"\s+", " ", text).strip()
+        if not value:
+            continue
+        properties = paragraph.find(f"{{{word_ns}}}pPr")
+        style = properties.find(f"{{{word_ns}}}pStyle") if properties is not None else None
+        style_id = str(style.attrib.get(f"{{{word_ns}}}val") or "") if style is not None else ""
+        style_name = style_names.get(style_id, style_id or "Normal")
+        heading_match = re.search(r"(?:heading|title)\s*(\d*)", style_name, flags=re.I)
+        if style_name.casefold() == "title" or style_id.casefold() == "title":
+            block_type, level = "title", 1
+        elif heading_match:
+            block_type = "heading"
+            level = max(1, min(6, int(heading_match.group(1) or 1)))
+        else:
+            block_type, level = "paragraph", 0
+        rows.append({
+            "paragraph_id": f"P{len(rows) + 1}",
+            "text": value,
+            "source_style": style_name,
+            "block_type": block_type,
+            "heading_level": level,
+        })
+    if not rows:
+        raise ValueError("No readable paragraphs were found in the DOCX source document.")
+    return rows, "docx_xml_with_paragraph_styles"
+
+
 def parse_json_response(value: str) -> dict[str, Any]:
     cleaned = value.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
@@ -225,6 +276,7 @@ def build_provider_prompt(request: dict[str, Any], paragraphs: list[dict[str, st
         "This is owner-authorised professional document work, not student assessment or ghostwriting.",
         "Preserve every operational fact, number, threshold, identifier, warning, and allocation of responsibility.",
         "Improve grammar, clarity, consistency, and technical usability without adding facts.",
+        "For technical_edit, perform an actual copy-edit: correct clear grammar, spelling, punctuation, and inconsistent heading style. Do not label an objectively faulty sentence no_change merely because it contains facts; preserve the facts while correcting the language. Use no_change only when the paragraph is already correct for the requested style.",
         "Translate meaning rather than word order, while preserving protected tokens exactly.",
         "Before returning, audit each translation against the source for actor, action, object, negation, modality, measurement, and technical meaning.",
         "Never substitute an unrelated familiar word for an uncertain technical role or term; retain the source term and flag it when necessary.",
@@ -262,6 +314,7 @@ def build_provider_prompt(request: dict[str, Any], paragraphs: list[dict[str, st
         f"Audience: {request['audience']}",
         f"Domain: {request['document_domain']}",
         f"Style standard: {request['style_standard']}",
+        ("Copy-edit requirement: correct the requested language and heading defects while preserving exact factual meaning; factual content is not a reason to leave a grammatical error unchanged." if service == "technical_edit" else ""),
         f"Protected tokens: {json.dumps(request.get('protected_tokens') or [], ensure_ascii=False)}",
         f"Preferred terminology: {json.dumps(request.get('preferred_terms') or [], ensure_ascii=False)}",
         f"BEAST approved exact translation units: {json.dumps((request.get('beast_context') or {}).get('approved_units') or [], ensure_ascii=False)}",
@@ -349,6 +402,106 @@ def call_provider(request: dict[str, Any], paragraphs: list[dict[str, str]]) -> 
         return result, provider
     system, prompt = build_provider_prompt(request, paragraphs)
     return invoke_provider(request, system, prompt)
+
+
+def apply_customer_exact_revision_overrides(
+    request: dict[str, Any],
+    paragraphs: list[dict[str, str]],
+    result: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Apply owner-authorized exact paragraph wording, bound to its source bytes."""
+    overrides = request.get("exact_source_revision_overrides") or []
+    if not overrides:
+        return []
+    if request.get("service") not in {"technical_edit", "edit_and_translate"}:
+        raise ValueError("Exact source revision overrides require a technical edit service")
+    if request.get("owner_authorized") is not True:
+        raise ValueError("Owner authorization is required for exact source revision overrides")
+    if not isinstance(overrides, list) or len(overrides) > 200:
+        raise ValueError("Exact source revision overrides must be a bounded list of at most 200 rows")
+    source_by_id = {row["paragraph_id"]: row["text"] for row in paragraphs}
+    edits = _row_map(list(result.get("edits") or []), "revised")
+    seen: set[str] = set()
+    applied: list[dict[str, Any]] = []
+    for override in overrides:
+        if not isinstance(override, dict):
+            raise ValueError("Exact source revision override must be an object")
+        paragraph_id = str(override.get("paragraph_id") or "")
+        if paragraph_id in seen:
+            raise ValueError(f"Duplicate exact source revision override: {paragraph_id}")
+        seen.add(paragraph_id)
+        source = source_by_id.get(paragraph_id)
+        if source is None or str(override.get("source_text") or "") != source:
+            raise ValueError(f"Exact revision source text does not match paragraph {paragraph_id}")
+        source_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
+        if str(override.get("source_sha256") or "") != source_sha256:
+            raise ValueError(f"Exact revision source hash does not match paragraph {paragraph_id}")
+        revised = str(override.get("revised_text") or "")
+        rationale = str(override.get("rationale") or "").strip()
+        if not revised.strip() or not rationale:
+            raise ValueError(f"Exact revision text and rationale are required for paragraph {paragraph_id}")
+        if paragraph_id not in edits:
+            raise ValueError(f"Provider output is missing the target paragraph {paragraph_id}")
+        row = edits[paragraph_id]
+        provider_draft = str(row.get("revised") or "")
+        if revised == source:
+            raise ValueError(f"Exact revision override for {paragraph_id} does not change the source")
+        row["provider_draft"] = provider_draft
+        row["provider_rationale"] = str(row.get("rationale") or "")
+        row["revised"] = revised
+        row["category"] = "consistency"
+        row["rationale"] = rationale
+        row["customer_exact_revision_applied"] = True
+        applied.append({
+            "paragraph_id": paragraph_id,
+            "source_sha256": source_sha256,
+            "provider_draft_sha256": hashlib.sha256(provider_draft.encode("utf-8")).hexdigest(),
+            "revised_text_sha256": hashlib.sha256(revised.encode("utf-8")).hexdigest(),
+            "rationale": rationale,
+            "human_editor_approval": False,
+        })
+    return applied
+
+
+def normalize_edit_metadata(
+    paragraphs: list[dict[str, str]],
+    result: dict[str, Any],
+) -> None:
+    """Make missing provider classifications explicit in the editor handoff."""
+    originals = {row["paragraph_id"]: row["text"] for row in paragraphs}
+    flags = list(result.get("qa_flags") or [])
+    existing_flags = {(str(row.get("paragraph_id") or ""), str(row.get("issue") or "")) for row in flags}
+    for row in result.get("edits") or []:
+        paragraph_id = str(row.get("paragraph_id") or "")
+        source = originals.get(paragraph_id, "")
+        revised = str(row.get("revised") or "")
+        if revised == source:
+            raw_category = str(row.get("category") or "").strip()
+            if raw_category and raw_category != "no_change":
+                row["provider_category"] = raw_category
+            row["category"] = "no_change"
+            if not str(row.get("rationale") or "").strip():
+                row["rationale"] = "Provider retained the source text; confirm during technical edit review."
+            continue
+        category = str(row.get("category") or "").strip()
+        rationale = str(row.get("rationale") or "").strip()
+        allowed_categories = {"grammar", "clarity", "consistency", "technical_tone", "no_change"}
+        category_parts = {part.strip() for part in category.split("|") if part.strip()}
+        if not category_parts or not category_parts.issubset(allowed_categories) or "no_change" in category_parts:
+            row["provider_category"] = category or None
+            row["category"] = "review_required_unclassified"
+            detail = f"{paragraph_id}: provider changed text but supplied no valid change classification; technical editor classification is required."
+            if (paragraph_id, detail) not in existing_flags:
+                flags.append({"paragraph_id": paragraph_id, "severity": "medium", "issue": detail})
+                existing_flags.add((paragraph_id, detail))
+        if not rationale:
+            row["provider_rationale"] = None
+            row["rationale"] = "Provider did not supply a rationale; technical editor review is required."
+            detail = f"{paragraph_id}: provider omitted its rationale; technical editor review is required."
+            if (paragraph_id, detail) not in existing_flags:
+                flags.append({"paragraph_id": paragraph_id, "severity": "medium", "issue": detail})
+                existing_flags.add((paragraph_id, detail))
+    result["qa_flags"] = flags
 
 
 def apply_translation_critic(
@@ -481,11 +634,15 @@ def validate_result(request: dict[str, Any], paragraphs: list[dict[str, str]], r
                 if token in source and token not in output:
                     errors.append(f"{paragraph_id} {label} dropped protected token {token}")
     preferred = [row for row in request.get("preferred_terms") or [] if row.get("target")]
-    translated_text = " ".join(str(row.get("translated") or "") for row in translations.values()).casefold()
+    terminology_text = (
+        " ".join(str(row.get("translated") or "") for row in translations.values())
+        if translations
+        else " ".join(str(row.get("revised") or "") for row in edits.values())
+    ).casefold()
     for term in preferred:
         target = str(term["target"]).casefold()
         abbreviation = str(term.get("abbreviation") or "").casefold()
-        if target not in translated_text and (not abbreviation or abbreviation not in translated_text):
+        if target not in terminology_text and (not abbreviation or abbreviation not in terminology_text):
             errors.append(f"preferred target term not used: {term['target']}")
     return {
         "passed": not errors,
@@ -575,7 +732,9 @@ def create_clean_docx(path: Path, title: str, subtitle: str, rows: list[dict[str
         value = row[value_key]
         if index == 0 and re.sub(r"\W+", "", value).casefold() == re.sub(r"\W+", "", title).casefold():
             continue
-        if index == 0:
+        if row.get("block_type") == "heading":
+            document.add_heading(value, level=max(1, min(6, int(row.get("heading_level") or 1))))
+        elif row.get("block_type") == "title" or index == 0:
             document.add_heading(value, level=1)
         else:
             paragraph = document.add_paragraph(value)
@@ -699,8 +858,7 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
     source_path = source_path.resolve()
     if not source_path.is_file():
         raise FileNotFoundError(f"Source document not found: {source_path}")
-    text, parser = extract_document_text(source_path)
-    paragraphs = paragraphs_from_text(text)
+    paragraphs, parser = paragraphs_from_source(source_path)
     beast_receipt = resolve_beast_context(request, paragraphs)
     request["beast_context"] = beast_receipt
     existing_terms = {str(row.get("source") or row.get("source_term") or "").casefold() for row in request.get("preferred_terms") or []}
@@ -709,12 +867,20 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
         if str(row.get("source") or "").casefold() not in existing_terms
     ]
     result, provider = call_provider(request, paragraphs)
+    normalize_edit_metadata(paragraphs, result)
+    exact_revision_overrides = apply_customer_exact_revision_overrides(request, paragraphs, result)
+    result["customer_exact_revision_overrides"] = exact_revision_overrides
     critic_provider: dict[str, Any] | None = result.get("translation_critic") if result.get("lingua_translation") else None
     if service in {"translation", "edit_and_translate"} and request.get("automated_language_critic") and not result.get("lingua_translation"):
         critic_provider = apply_translation_critic(request, paragraphs, result)
     if service in {"translation", "edit_and_translate"}:
         controlled_edits = {row["paragraph_id"]: row["revised"] for row in result.get("edits") or []}
-        authority_source = [{"paragraph_id": row["paragraph_id"], "text": str(controlled_edits.get(row["paragraph_id"], row["text"]))} for row in paragraphs]
+        authority_source = [
+            {**{key: value for key, value in row.items() if key != "text"},
+             "paragraph_id": row["paragraph_id"],
+             "text": str(controlled_edits.get(row["paragraph_id"], row["text"]))}
+            for row in paragraphs
+        ]
         apply_beast_authority(result, beast_receipt, authority_source)
     translation_overrides = request.get("translation_review_overrides") or {}
     applied_overrides: list[dict[str, str]] = []
@@ -747,7 +913,9 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
     edits = _row_map(list(result.get("edits") or []), "revised") if service != "translation" else {}
     translations = _row_map(list(result.get("translations") or []), "translated") if service != "technical_edit" else {}
     controlled_source = [
-        {"paragraph_id": row["paragraph_id"], "text": str(edits[row["paragraph_id"]]["revised"]) if edits else row["text"]}
+        {**{key: value for key, value in row.items() if key != "text"},
+         "paragraph_id": row["paragraph_id"],
+         "text": str(edits[row["paragraph_id"]]["revised"]) if edits else row["text"]}
         for row in paragraphs
     ]
     title = str(request.get("title") or source_path.stem)
@@ -809,7 +977,9 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
         docx_files.extend([clean, redline])
     if translations:
         translated_rows = [
-            {"paragraph_id": row["paragraph_id"], "text": str(translations[row["paragraph_id"]]["translated"])}
+            {**{key: value for key, value in row.items() if key != "text"},
+             "paragraph_id": row["paragraph_id"],
+             "text": str(translations[row["paragraph_id"]]["translated"])}
             for row in controlled_source
         ]
         translated = job_dir / "TRANSLATED_CLEAN_COPY.docx"
@@ -881,6 +1051,12 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
             "applied_count": len(applied_overrides),
             "corrections": applied_overrides,
             "final_language_approval_still_required": True,
+        },
+        "customer_exact_revision_overrides": {
+            "count": len(exact_revision_overrides),
+            "rows": exact_revision_overrides,
+            "human_editor_approval": False,
+            "client_approval_required": True,
         },
         "language_controls": {
             "source_language": request["source_language"],
@@ -1010,6 +1186,7 @@ def run_document_studio(request: dict[str, Any], request_path: Path, out_root: P
             "remote_processing_approved": bool(request.get("remote_processing_approved")), "owner_authorized": True,
             "remote_inference_used": False, "local_translation_backend": request.get("lingua_translation_backend", "ollama"),
             "local_validation_passed": validation["passed"],
+            "customer_exact_revision_override_count": len(exact_revision_overrides),
             "language_review_flags_present": bool(validation["errors"]),
             "language_review_flags": validation["errors"],
             "source_language": request["source_language"],

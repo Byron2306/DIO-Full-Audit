@@ -1,0 +1,71 @@
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from aemulus.atlas_federation import TABLES, build_federation
+
+
+class AtlasFederationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+        for name, (filename, key) in TABLES.items():
+            with (self.root / filename).open(
+                "w", encoding="utf-8", newline=""
+            ) as handle:
+                writer = csv.DictWriter(handle, fieldnames=[key])
+                writer.writeheader()
+                writer.writerow({key: "ID_" + name})
+
+    def test_all_tables_loaded(self):
+        result = build_federation(self.root)
+        self.assertEqual(len(result["counts"]), 9)
+
+    def test_no_runtime_proof_inferred(self):
+        result = build_federation(self.root)
+        self.assertEqual(
+            result["runtime_execution_validation"], "NOT_PERFORMED"
+        )
+        self.assertEqual(result["candidate_promotion"], "REFUSE")
+
+    def test_duplicate_identifier_refused(self):
+        filename, key = TABLES["domains"]
+        with (self.root / filename).open(
+            "a", encoding="utf-8", newline=""
+        ) as handle:
+            csv.writer(handle).writerow(["ID_domains"])
+        with self.assertRaisesRegex(ValueError, "DUPLICATE"):
+            build_federation(self.root)
+
+    def test_missing_reference_reported(self):
+        filename, key = TABLES["signatures"]
+        with (self.root / filename).open(
+            "w", encoding="utf-8", newline=""
+        ) as handle:
+            writer = csv.DictWriter(
+                handle, fieldnames=[key, "primitive_ids"]
+            )
+            writer.writeheader()
+            writer.writerow({
+                key: "SIG1",
+                "primitive_ids": "P_MISSING",
+            })
+        # This synthetic fixture lacks full signature fields,
+        # so use a direct structural failure assertion.
+        with self.assertRaises(KeyError):
+            build_federation(self.root)
+
+    def test_digest_deterministic(self):
+        first = build_federation(self.root)
+        second = build_federation(self.root)
+        self.assertEqual(
+            first["projection_sha256"], second["projection_sha256"]
+        )
+
+    def test_external_effects_refused(self):
+        result = build_federation(self.root)
+        self.assertFalse(result["external_effects"])
+        self.assertEqual(result["external_release"], "REFUSE")

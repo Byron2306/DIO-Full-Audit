@@ -157,7 +157,7 @@ def _document(name: str, packet: Mapping[str, Any], out: Path) -> dict[str, Any]
     return json.loads((job / 'DOCUMENT_STUDIO_RECEIPT.json').read_text())
 
 
-def run_customer_product(product_name: str, packet: Mapping[str, Any], output_dir: str | Path, *, render_pdf: bool = True) -> dict[str, Any]:
+def run_customer_product(product_name: str, packet: Mapping[str, Any], output_dir: str | Path, *, render_pdf: bool = True, ostium_evidence_capture: bool = False, ostium_quality_inspection: bool = False) -> dict[str, Any]:
     """Prepare a local job from caller-supplied sources without fixture fallback.
 
     Caller attestation permits local processing only. It grants no professional
@@ -253,6 +253,38 @@ def run_customer_product(product_name: str, packet: Mapping[str, Any], output_di
     shared_finish = _finish_evidence_pilot(product_name, packet, out, receipt) if product_name in EVIDENCE_STUDIO_PILOTS else None
     inventory = [{'path': str(p.relative_to(out)), 'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
                  for p in sorted(out.rglob('*')) if p.is_file()]
+    if ostium_quality_inspection and not ostium_evidence_capture:
+        raise ValueError('OSTIUM inspection requires evidence capture')
+    ostium_inspection = None
+    ostium_capture = None
+    if ostium_evidence_capture:
+        from presence_core.ostium_quality_hook import capture_product_evidence
+        packet_hash = hashlib.sha256(
+            json.dumps(packet, sort_keys=True, ensure_ascii=False,
+                       separators=(',', ':')).encode()
+        ).hexdigest()
+        ostium_capture = capture_product_evidence(
+            product_name=product_name,
+            output_dir=out,
+            packet_sha256=packet_hash,
+            product_receipt=receipt,
+            inventory=inventory,
+        )
+        evidence_file = out / ostium_capture['path']
+        inventory.append({
+            'path': evidence_file.name,
+            'bytes': evidence_file.stat().st_size,
+            'sha256': hashlib.sha256(evidence_file.read_bytes()).hexdigest(),
+        })
+    if ostium_quality_inspection:
+        from presence_core.ostium_quality_inspection import inspect_customer_evidence
+        ostium_inspection = inspect_customer_evidence(out)
+        inspection_file = out / ostium_inspection['path']
+        inventory.append({
+            'path': inspection_file.name,
+            'bytes': inspection_file.stat().st_size,
+            'sha256': hashlib.sha256(inspection_file.read_bytes()).hexdigest(),
+        })
     result = {'schema': 'dio.customer_product_execution.v1', 'requested_product': product_name,
               'customer_packet_contract': row['customer_packet_contract'], 'output_dir': str(out),
               'customer_packet_sha256': hashlib.sha256(json.dumps(packet, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
@@ -260,5 +292,9 @@ def run_customer_product(product_name: str, packet: Mapping[str, Any], output_di
               'commercial_validation': 'UNPROVED', 'release_authorized': False, 'external_effects': False}
     if shared_finish is not None:
         result['shared_production_finish'] = shared_finish
+    if ostium_capture is not None:
+        result['ostium_evidence_capture'] = ostium_capture
+    if ostium_inspection is not None:
+        result['ostium_quality_inspection'] = ostium_inspection
     (out / 'CUSTOMER_EXECUTION_RECEIPT.json').write_text(json.dumps(result, indent=2, ensure_ascii=False) + '\n')
     return result

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timezone
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ from products.commercial_pricing_registry import (
     canonical_product_name,
 )
 
-from .customer_cases import load_case, update_case
+from .customer_cases import load_case, update_case, serialized_case_write
 from .journey_core import transition_case
 
 
@@ -30,6 +31,10 @@ def _canonical_hash(value: dict[str, Any]) -> str:
         ensure_ascii=True,
     ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _product(dio_root: Path, product_ref: str | None) -> dict[str, Any]:
@@ -444,6 +449,61 @@ def _quote_request(case: dict[str, Any], product: dict[str, Any], receipt: dict[
     return request
 
 
+def operator_quote_amount_bounds(
+    case: dict[str, Any],
+    product: dict[str, Any],
+    request: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Scale governed per-unit pricing bands using customer-stated secondary units."""
+    band = deepcopy(product.get("reference_band_zar") or {})
+    unit_min = int(band.get("min") or 0)
+    unit_max = int(band.get("max") or 0)
+    if unit_min < 1 or unit_max < unit_min:
+        raise ValueError("operator quote requires a valid governed reference band")
+    model = str((request or {}).get("pricing_model") or product.get("pricing_model") or "").casefold()
+    unit = "job"
+    quantity = 1
+    if model in {"per_document", "per_page", "per_unit"}:
+        unit = {"per_document": "document", "per_page": "page", "per_unit": str(product.get("primary_scope_unit") or "unit")}[model]
+        dimensions = (request or {}).get("scope_dimensions") or (case.get("scope") or {}).get("secondary_dimensions") or {}
+        raw_quantity = None
+        for key in (unit, f"{unit}s", "report", "reports", "document", "documents"):
+            if dimensions.get(key) not in (None, ""):
+                raw_quantity = dimensions[key]
+                break
+        if raw_quantity is None:
+            accepted_units = {unit, f"{unit}s"}
+            if unit == "document":
+                accepted_units.update({"report", "reports", "docx", "word_document", "word_documents"})
+            for observation in ((case.get("scope") or {}).get("customer_stated") or {}).get("observations") or []:
+                for row in observation.get("quantities") or []:
+                    if isinstance(row, dict) and str(row.get("unit") or "").casefold() in accepted_units:
+                        raw_quantity = row.get("value")
+                        break
+                if raw_quantity is not None:
+                    break
+        if raw_quantity is None and unit == str((case.get("scope_receipt") or {}).get("primary_scope_unit") or "").casefold():
+            raw_quantity = (case.get("scope_receipt") or {}).get("scope_quantity")
+        if isinstance(raw_quantity, bool):
+            raise ValueError(f"operator quote requires a customer-stated {unit} count")
+        try:
+            quantity = int(raw_quantity)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"operator quote requires a customer-stated {unit} count") from exc
+        if quantity < 1:
+            raise ValueError(f"operator quote requires a positive customer-stated {unit} count")
+    return {
+        "pricing_model": model,
+        "unit": unit,
+        "unit_quantity": quantity,
+        "unit_reference_band_zar": {"min": unit_min, "max": unit_max},
+        "total_reference_band_zar": {"min": unit_min * quantity, "max": unit_max * quantity},
+        "basis": "GOVERNED_UNIT_REFERENCE_MULTIPLIED_BY_CUSTOMER_STATED_UNIT_COUNT",
+        "authority_created": False,
+        "external_effects": False,
+    }
+
+
 def _pricing_reference(product: dict[str, Any], buyer_class: str) -> dict[str, Any]:
     tier = next(
         (
@@ -501,8 +561,6 @@ def prepare_quote(
     # an operator for a reviewed amount.
     if product.get("name") == "Document Studio Edit":
         mode = "operator_review"
-        if not case.get("attachments"):
-            raise ValueError("Document Studio Edit quote review requires one quarantined sample attachment")
 
     if mode != "bounded_estimate" or ceiling < 1 or amount > ceiling:
         reason = (
@@ -668,6 +726,7 @@ def approve_operator_review_quote(
     approved_by: str,
     approved_amount_zar: int,
     evidence_ref: str,
+    operator_terms: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Resume a canonical operator-review quote without granting downstream authority."""
 
@@ -684,6 +743,35 @@ def approve_operator_review_quote(
         raise ValueError("approved_by is required")
     if not evidence_ref:
         raise ValueError("operator quote approval evidence_ref is required")
+    terms_supplied = operator_terms is not None
+    terms = deepcopy(operator_terms or {})
+    payment_terms_days = terms.get("payment_terms_days")
+    if terms_supplied and payment_terms_days is not None:
+        if isinstance(payment_terms_days, bool):
+            raise ValueError("operator quote payment terms must be an explicit number of calendar days")
+        try:
+            payment_terms_days = int(payment_terms_days)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("operator quote payment terms must be an explicit number of calendar days") from exc
+        if payment_terms_days < 1 or payment_terms_days > 90:
+            raise ValueError("operator quote payment terms must be between 1 and 90 calendar days")
+        terms["payment_terms_days"] = payment_terms_days
+    for key in ("scope_summary", "delivery_schedule", "valid_until"):
+        terms[key] = str(terms.get(key) or "").strip()
+    for key in ("included_services", "exclusions", "assumptions"):
+        value = terms.get(key) or []
+        terms[key] = [str(item).strip() for item in value if str(item).strip()] if isinstance(value, list) else [item.strip() for item in str(value).splitlines() if item.strip()]
+    if terms_supplied and any(not terms[key] for key in ("scope_summary", "delivery_schedule", "valid_until")):
+        raise ValueError("operator quote terms require scope summary, delivery schedule, and validity date")
+    if terms_supplied:
+        try:
+            validity_date = datetime.fromisoformat(terms["valid_until"]).date()
+        except ValueError as exc:
+            raise ValueError("operator quote validity date must be an ISO date") from exc
+        if validity_date <= datetime.now(timezone.utc).date():
+            raise ValueError("operator quote validity date must be in the future")
+    if terms_supplied and not terms["included_services"]:
+        raise ValueError("operator quote must list included services")
     if isinstance(approved_amount_zar, bool):
         raise ValueError("approved_amount_zar must be a positive integer")
     try:
@@ -732,7 +820,7 @@ def approve_operator_review_quote(
     if mode != "operator_review" and pending_reason not in {
         "quote_amount_exceeds_autonomous_ceiling",
         "document_sample_and_unit_price_review_required",
-    }:
+    } and not (product.get("name") == "Document Studio Edit" and pending_reason == "quote_authority_requires_operator_review"):
         raise ValueError("quote request does not require operator approval")
 
     pricing_reference = deepcopy(pending.get("pricing_reference") or {})
@@ -743,11 +831,16 @@ def approve_operator_review_quote(
         raise ValueError("governed pricing reference amount is required")
 
     band = deepcopy(product.get("reference_band_zar") or {})
-    band_min = int(band.get("min") or 0)
-    band_max = int(band.get("max") or 0)
+    amount_bounds = operator_quote_amount_bounds(case, product, request)
+    total_band = amount_bounds["total_reference_band_zar"]
+    band_min = int(total_band.get("min") or 0)
+    band_max = int(total_band.get("max") or 0)
     if band_min > 0 and band_max >= band_min:
         if amount < band_min or amount > band_max:
-            raise ValueError("operator-approved quote amount is outside governed reference band")
+            raise ValueError(
+                "operator-approved total quote amount is outside the governed total band "
+                f"ZAR {band_min}–{band_max} for {amount_bounds['unit_quantity']} {amount_bounds['unit']}(s)"
+            )
     elif amount != governed_reference:
         raise ValueError("operator-approved quote amount must equal governed reference amount")
 
@@ -757,6 +850,9 @@ def approve_operator_review_quote(
         "approved_amount_zar": amount,
         "governed_reference_amount_zar": governed_reference,
         "reference_band_zar": band,
+        "amount_bounds": amount_bounds,
+        "customer_stated_pricing_dimensions": amount_bounds,
+        "operator_terms_sha256": _canonical_hash(terms),
     }
     operator_approval["approval_sha256"] = _canonical_hash(operator_approval)
 
@@ -768,6 +864,7 @@ def approve_operator_review_quote(
         "amount": amount,
         "currency": "ZAR",
         "tier_id": pricing_reference.get("tier_id"),
+        "pricing_basis": amount_bounds,
         "operator_approval_sha256": operator_approval["approval_sha256"],
     }
     quote_basis_sha = _canonical_hash(quote_basis)
@@ -784,6 +881,14 @@ def approve_operator_review_quote(
         "scope_unit": receipt.get("primary_scope_unit"),
         "amount": amount,
         "currency": "ZAR",
+        "scope_summary": terms["scope_summary"],
+        "included_services": terms["included_services"],
+        "exclusions": terms["exclusions"],
+        "assumptions": terms["assumptions"],
+        "delivery_schedule": terms["delivery_schedule"],
+        "valid_until": terms["valid_until"],
+        "payment_terms_days": terms.get("payment_terms_days"),
+        "pricing_basis": amount_bounds,
         "pricing_truth": pricing_reference.get("pricing_truth") or "GOVERNED_REFERENCE_POINT",
         "commercial_validation": pricing_reference.get("commercial_validation") or "UNPROVED",
         "customers_will_pay": pricing_reference.get("customers_will_pay") or "UNPROVED",
@@ -845,3 +950,113 @@ def approve_operator_review_quote(
         evidence_ref=f"quote:{quote['quote_id']}",
     )
     return result
+
+
+@serialized_case_write
+def record_customer_quote_acceptance(
+    state_root: Path,
+    case_id: str,
+    *,
+    quote_id: str,
+    quote_truth_sha256: str,
+    accepted_via: str,
+) -> dict[str, Any]:
+    """Record explicit acceptance of the exact presented quote as final order intake."""
+    state_root = Path(state_root)
+    case = load_case(state_root, str(case_id))
+    if case is None:
+        raise ValueError(f"customer case not found: {case_id}")
+    if str(case.get("stage") or "") != "QUOTE_READY":
+        raise ValueError("quote acceptance requires an issued, customer-presentable quote")
+    commercial = deepcopy(case.get("commercial") or {})
+    result = deepcopy(commercial.get("quote_result") or {})
+    quote = deepcopy(result.get("quote") or {})
+    exact_quote_id = str(quote.get("quote_id") or "")
+    if (
+        result.get("decision") != "ALLOW_PRESENTATION"
+        or quote.get("presentation_authority") is not True
+        or not exact_quote_id
+    ):
+        raise ValueError("no issued customer-presentable quote is available")
+    if str(quote_id or "").strip() != exact_quote_id:
+        raise ValueError("acceptance must reference the exact issued quote ID")
+    expected_quote_hash = str(quote.get("quote_truth_sha256") or "")
+    if not expected_quote_hash or _canonical_hash({key: value for key, value in quote.items() if key != "quote_truth_sha256"}) != expected_quote_hash:
+        raise ValueError("issued quote hash integrity check failed")
+    if str(quote_truth_sha256 or "").strip() != expected_quote_hash:
+        raise ValueError("acceptance must reference the exact issued quote hash")
+    if (commercial.get("customer_acceptance") or {}).get("accepted_at"):
+        existing = deepcopy(case.get("final_order") or {})
+        if existing.get("accepted_quote_id") != exact_quote_id:
+            raise ValueError("a different quote has already been accepted for this case")
+        return existing
+
+    accepted_via = str(accepted_via or "").strip()
+    if not accepted_via:
+        raise ValueError("customer acceptance source is required")
+    accepted_at = _utc_now()
+    order_basis = {
+        "case_id": str(case_id),
+        "quote_id": exact_quote_id,
+        "quote_truth_sha256": str(quote.get("quote_truth_sha256") or ""),
+        "accepted_at": accepted_at,
+        "accepted_via": accepted_via,
+    }
+    order_id = "ORD-" + _canonical_hash(order_basis)[:20].upper()
+    receipt = deepcopy(case.get("scope_receipt") or {})
+    final_order = {
+        "schema": "dio.customer_final_order_intake.v1",
+        "order_id": order_id,
+        "case_id": str(case_id),
+        "accepted_quote_id": exact_quote_id,
+        "quote_truth_sha256": str(quote.get("quote_truth_sha256") or ""),
+        "scope_receipt_sha256": str(receipt.get("scope_receipt_sha256") or ""),
+        "requested_outcome": str(receipt.get("requested_outcome") or case.get("requested_outcome") or ""),
+        "scope_quantity": receipt.get("scope_quantity"),
+        "scope_unit": str(receipt.get("primary_scope_unit") or ""),
+        "buyer_class": str(receipt.get("buyer_class") or ""),
+        "source_attachment_ids": [str(row.get("attachment_id") or "") for row in case.get("attachments") or [] if isinstance(row, dict)],
+        "accepted_at": accepted_at,
+        "accepted_via": accepted_via,
+        "state": "CUSTOMER_ACCEPTED_PENDING_INVOICE_AND_FULFILMENT_REVIEW",
+        "invoice_issue_authority": False,
+        "payment_collection_authority": False,
+        "fulfilment_authority_created": False,
+        "release_authority_created": False,
+        "authority_created": False,
+        "external_effects": False,
+    }
+    pricing_basis = quote.get("pricing_basis") or {}
+    if case.get("product_id") == "Document Studio Edit" and pricing_basis.get("pricing_model") == "per_document":
+        expected_documents = int(pricing_basis.get("unit_quantity") or 0)
+        if expected_documents < 1:
+            raise ValueError("accepted document quote lacks its document count")
+        final_order["batch_intake"] = {
+            "state": "AWAITING_CUSTOMER_FILES",
+            "expected_document_count": expected_documents,
+            "page_cap": int(receipt.get("scope_quantity") or 0),
+            "source_attachment_ids": [],
+            "verified_page_count": None,
+            "custody_review_approved": False,
+            "processing_authority_created": False,
+            "authority_created": False,
+        }
+    order_ids = list(dict.fromkeys([*(case.get("order_ids") or []), order_id]))
+    acceptance = {
+        "state": "CUSTOMER_ACCEPTED_UNVERIFIED_IDENTITY",
+        "quote_id": exact_quote_id,
+        "accepted_at": accepted_at,
+        "accepted_via": accepted_via,
+        "order_id": order_id,
+        "customer_identity_verified": False,
+        "authority_created": False,
+        "external_effects": False,
+    }
+    updated = update_case(
+        state_root,
+        case,
+        patch={"commercial": {"customer_acceptance": acceptance}, "final_order": final_order, "order_ids": order_ids},
+        evidence_ref=f"customer_quote_acceptance:{order_id}",
+    )
+    final_order["case_stage"] = str(updated.get("stage") or "")
+    return final_order

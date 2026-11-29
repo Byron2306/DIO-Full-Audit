@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
+import hmac
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import mimetypes
+import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +34,7 @@ from products import vesper_public_web as public_web
 PAGE = ROOT / "dashboard" / "vesper-intake.html"
 SCRIPT = ROOT / "dashboard" / "vesper-intake.js"
 MAX_REQUEST_BYTES = 64 * 1024 * 1024
+_INVOICE_RECONCILER_STOP = threading.Event()
 LOCAL_CORS_ORIGINS = {
     "http://127.0.0.1:8765",
     "http://localhost:8765",
@@ -99,7 +104,23 @@ class VesperWebChatHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
 
+    def _get_order_contact(self):
+        from scripts.order_contact_bridge import status, OrderContactRefused
+        from products.vesper_public_web import PublicWebAccessError
+        try:
+            self._website_origin()
+            query = parse_qs(urlsplit(self.path).query)
+            cid = str((query.get('conversation_id') or [''])[0])
+            result = status(ROOT, conversation_id=cid,
+                            token=self.headers.get('X-Vesper-Session-Token'))
+            self.send_json(result)
+        except (OrderContactRefused, PublicWebAccessError, ValueError, OSError):
+            self.send_json({'error': 'order_contact_refused'}, HTTPStatus.FORBIDDEN)
+
     def do_GET(self) -> None:
+        if urlsplit(self.path).path == '/api/vesper/web/order-contact':
+            self._get_order_contact()
+            return
         split = urlsplit(self.path)
         route = split.path
         if route.startswith('/api/vesper/web/'):
@@ -207,6 +228,44 @@ class VesperWebChatHandler(BaseHTTPRequestHandler):
             except (VesperWebChatError, ValueError, OSError) as exc:
                 self.send_json({"error": "vesper_journey_unavailable", "message": str(exc)}, HTTPStatus.NOT_FOUND)
             return
+        if route == "/api/vesper/chat/invoice":
+            try:
+                query = parse_qs(split.query)
+                conversation_id = str((query.get("conversation_id") or [""])[0]).strip()
+                invoice_id = str((query.get("invoice_id") or [""])[0]).strip()
+                token = str((query.get("token") or [""])[0]).strip()
+                if not conversation_id or not invoice_id or not token:
+                    raise ValueError("invoice link is incomplete")
+                session = load_session(conversation_id)
+                case_id = str(session.get("canonical_case_id") or "")
+                from presence_core.config import state_base
+                from presence_core.customer_cases import load_case
+                from commerce.invoices import load_invoice
+                case = load_case(state_base(ROOT) / "presence", case_id)
+                invoice = load_invoice(ROOT, invoice_id)
+                if str((case or {}).get("commercial", {}).get("invoice_id") or "") != invoice_id:
+                    raise ValueError("invoice is not linked to this customer case")
+                if str(invoice.get("lineage", {}).get("case_id") or "") != case_id or invoice.get("state") != "issued":
+                    raise ValueError("issued invoice case binding does not match")
+                invoice_dir = Path(str(invoice.get("document_path") or "")).resolve().parent
+                token_key = hashlib.sha256(conversation_id.encode("utf-8")).hexdigest()
+                token_path = invoice_dir / "RETURN_TOKENS" / f"{token_key}.sha256"
+                # Retain compatibility with invoices returned before per-chat
+                # tokens were introduced.
+                if token_path.is_file():
+                    expected = token_path.read_text(encoding="ascii").strip()
+                else:
+                    expected = (invoice_dir / "RETURN_TOKEN_SHA256").read_text(encoding="ascii").strip()
+                if not hmac.compare_digest(hashlib.sha256(token.encode("utf-8")).hexdigest(), expected):
+                    raise ValueError("invoice return link is invalid")
+                document = Path(str(invoice.get("document_path") or "")).resolve()
+                if document.parent != invoice_dir or not document.is_file():
+                    raise ValueError("invoice document is unavailable")
+                body = document.read_bytes()
+                self._send(body, "text/html; charset=utf-8")
+            except (OSError, RuntimeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                self.send_json({"error": "vesper_invoice_unavailable", "message": str(exc)}, HTTPStatus.NOT_FOUND)
+            return
         if route == "/api/vesper/health":
             self.send_json(
                 {
@@ -223,13 +282,42 @@ class VesperWebChatHandler(BaseHTTPRequestHandler):
                     "telegram_required": False,
                     "external_send": "REFUSE",
                     "external_release": "REFUSE",
+                    "seraph_clamav_ingress_scanning": True,
+                    "accepted_quote_invoice_reconciliation": True,
                     "authority_created": False,
                 }
             )
             return
         self.send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
 
+    def _post_order_contact(self):
+        from scripts.order_contact_bridge import capture, OrderContactRefused
+        from products.vesper_public_web import PublicWebAccessError
+        from dio_order_mail.pipeline import OrderMailError
+        try:
+            self._website_origin()
+            payload = self._read_json()
+            if not isinstance(payload, dict) or set(payload) != {
+                'conversation_id', 'customer_name', 'customer_email',
+                'organisation', 'consent',
+            }:
+                raise ValueError('invalid contact request schema')
+            result = capture(
+                ROOT, conversation_id=str(payload['conversation_id']),
+                token=self.headers.get('X-Vesper-Session-Token'),
+                customer_name=payload['customer_name'],
+                customer_email=payload['customer_email'],
+                organisation=payload['organisation'],
+                consent=payload['consent'],
+            )
+            self.send_json(result)
+        except (OrderContactRefused, PublicWebAccessError, OrderMailError, ValueError, OSError):
+            self.send_json({'error': 'order_contact_refused'}, HTTPStatus.BAD_REQUEST)
+
     def do_POST(self) -> None:
+        if urlsplit(self.path).path == '/api/vesper/web/order-contact':
+            self._post_order_contact()
+            return
         route = urlsplit(self.path).path
         try:
             payload = self._read_json()
@@ -238,6 +326,38 @@ class VesperWebChatHandler(BaseHTTPRequestHandler):
                 token = self.headers.get('X-Vesper-Session-Token')
                 if route == '/api/vesper/web/session':
                     self.send_json(public_web.open_session(payload), HTTPStatus.CREATED)
+                elif route == '/api/vesper/web/session/resume':
+                    from products.vesper_resume_invites import (
+                        redeem_and_resume, InviteRefused
+                    )
+                    if (not isinstance(payload, dict)
+                            or set(payload) != {'invitation_token'}
+                            or not isinstance(payload['invitation_token'], str)):
+                        raise VesperWebChatValidationError(
+                            'resume requires an invitation token'
+                        )
+                    try:
+                        result = redeem_and_resume(
+                            ROOT / 'state' / 'vesper' / 'resume_invites.sqlite3',
+                            payload['invitation_token'],
+                            state_root=public_web.STATE_ROOT,
+                        )
+                    except InviteRefused as exc:
+                        raise VesperWebChatValidationError(
+                            'invitation invalid, expired or already used'
+                        ) from exc
+                    self.send_json(result)
+                elif route == '/api/vesper/web/session/renew':
+                    if (not isinstance(payload, dict)
+                            or set(payload) != {'conversation_id'}
+                            or not isinstance(payload['conversation_id'], str)
+                            or not payload['conversation_id'].strip()):
+                        raise VesperWebChatValidationError(
+                            'renewal requires an exact conversation_id'
+                        )
+                    self.send_json(public_web.renew_session(
+                        payload['conversation_id'], token
+                    ))
                 elif route == '/api/vesper/web/message':
                     self.send_json(public_web.accept_message(payload, token))
                 elif route == '/api/vesper/web/voice':
@@ -310,7 +430,30 @@ def main() -> int:
             raise ValueError('DIO-Workflows Vesper frontend is missing')
         VesperWebChatHandler.site_root = site
     server = ThreadingHTTPServer((args.host, args.port), VesperWebChatHandler)
+    def reconcile_invoices() -> None:
+        while not _INVOICE_RECONCILER_STOP.is_set():
+            try:
+                outcome = web.reconcile_accepted_quote_invoices()
+                if outcome.get("invoices_returned") or outcome.get("retryable_failures"):
+                    print(
+                        "VESPER_INVOICE_RECONCILE "
+                        f"returned={outcome.get('invoices_returned', 0)} "
+                        f"waiting={outcome.get('cases_waiting_on_existing_gates', 0)} "
+                        f"failures={outcome.get('retryable_failures', 0)}",
+                        flush=True,
+                    )
+            except Exception as exc:
+                print(f"VESPER_INVOICE_RECONCILE state=retryable_error reason={type(exc).__name__}", flush=True)
+            _INVOICE_RECONCILER_STOP.wait(20)
+
+    reconciler = threading.Thread(
+        target=reconcile_invoices,
+        name="vesper-accepted-quote-invoice-reconciler",
+        daemon=True,
+    )
+    reconciler.start()
     print(f"Vesper Web Chat: http://{args.host}:{args.port}")
+    print("Accepted-quote invoice recovery: every 20 seconds · exact acceptance, invoice policy, payment terms, and billing-name gates enforced")
     print("Identity: Vesper, DIO Presence Core · channel=web_chat · WhatsApp/Telegram not required")
     print("External send/publication/release: REFUSE · human gate: NEEDS_YOU")
     try:
@@ -318,6 +461,7 @@ def main() -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        _INVOICE_RECONCILER_STOP.set()
         server.server_close()
     return 0
 

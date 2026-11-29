@@ -360,6 +360,21 @@ def _run_sophia(
         "human_approval_required": True,
         "customer_packet_fingerprint": packet["packet_fingerprint"],
     }
+    # Preserve separately supplied references as part of the evidence scope.
+    # The native review must not silently drop a packet file merely because it
+    # is not embedded in the manuscript's References section.
+    source_files = packet.get("manifest", {}).get("files") or []
+    reference_record = next(
+        (row for row in source_files if str(row.get("path") or "") == "SOURCES/references.txt"),
+        None,
+    )
+    if reference_record:
+        references_path = (packet["packet_dir"] / "SOURCES" / "references.txt").resolve()
+        if not references_path.is_file() or sha256(references_path) != str(reference_record.get("sha256") or ""):
+            raise ValueError("Sophia customer references file is missing or differs from its packet manifest")
+        request["references_path"] = str(references_path)
+        request["references_sha256"] = str(reference_record["sha256"])
+        request["references_packet_path"] = "SOURCES/references.txt"
     request_path = execution_dir.parent / "PROJECTION" / "SOPHIA_REVIEW_REQUEST.json"
     write_json(request_path, request)
     sophia_root = Path(

@@ -1205,6 +1205,7 @@ def ollama_generate(
     request_thinking_map: bool = True,
     challenge_type: Optional[str] = None,
     response_format: Optional[dict] = None,
+    context_tokens: Optional[int] = None,
 ) -> dict:
     """Call Ollama generate endpoint using urllib."""
     model = model or OLLAMA_MODEL
@@ -1227,6 +1228,11 @@ def ollama_generate(
         })
     if max_predict is not None:
         options["num_predict"] = max_predict
+
+    if context_tokens is not None:
+        if type(context_tokens) is not int or not 4096 <= context_tokens <= 32768:
+            raise ValueError("Unsupported bounded Ollama context size")
+        options["num_ctx"] = context_tokens
 
     payload = {
         "model": model,
@@ -1259,6 +1265,22 @@ def ollama_generate(
                 "response": result.get("response", ""),
                 "model": result.get("model", model),
                 "eval_count": result.get("eval_count", 0),
+                "provider_input_receipt": {
+                    "schema": "dio.sophia.provider_input.v1",
+                    "authority": "SERVICE_REQUEST_AND_PROVIDER_REPORTED_COUNTS_NOT_ATTENTION_PROOF",
+                    "num_ctx_requested": options["num_ctx"],
+                    "num_predict_requested": options["num_predict"],
+                    "prompt_characters": len(prompt),
+                    "system_characters": len(payload.get("system", "")),
+                    "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+                    "system_sha256": hashlib.sha256(payload.get("system", "").encode()).hexdigest(),
+                    "request_payload_sha256": hashlib.sha256(data).hexdigest(),
+                    "prompt_eval_count": result.get("prompt_eval_count"),
+                    "eval_count": result.get("eval_count"),
+                    "done": result.get("done"),
+                    "done_reason": result.get("done_reason"),
+                    "truncation_absence_proven": False,
+                },
                 "prompt_eval_count": result.get("prompt_eval_count", 0),
                 "eval_duration_ms": round(result.get("eval_duration", 0) / 1e6, 3),
                 "prompt_eval_duration_ms": round(result.get("prompt_eval_duration", 0) / 1e6, 3),
@@ -9668,6 +9690,7 @@ class PresenceHandler(SimpleHTTPRequestHandler):
 
         self._json_response({
             "server": "presence_server",
+            "dio_review_input_contract": "explicit_manuscript_ctx32768_v1",
             "status": "running",
             "params": params or {},
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -12104,6 +12127,7 @@ class PresenceHandler(SimpleHTTPRequestHandler):
                     max_predict=lane_max_predict,
                     request_thinking_map=not bool(body.get("dio_review_preparation_mode")),
                     challenge_type=_challenge_type or None,
+                    context_tokens=32768 if product_review_boundary is not None else None,
                     response_format=(product_review_boundary.diagnostic_output_schema(body)
                         if product_review_boundary is not None and body.get("dio_review_preparation_mode") == "held_diagnostic_draft"
                         else None),
@@ -12384,6 +12408,7 @@ class PresenceHandler(SimpleHTTPRequestHandler):
             auto_integrity = _auto_integrity_check(text, request_token)
             record_phase("reasoned_integrity_lane_return")
             reasoned_payload = {
+                "provider_input_receipt": reasoned_result.get("provider_input_receipt"),
                 "response": final_response_text,
                 "response_source": "hybrid_model_with_constitutional_judgment",
                 "response_source_detail": "reasoned_integrity_lane",

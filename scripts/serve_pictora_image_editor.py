@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from products.pictora_image_editor import discover_capabilities, run_edit
 from products.pictora_studio import JOB_ROOT as STUDIO_JOB_ROOT, discover_studio, queue_status, run_studio_job
 from products import pictora_master_library
+from products import pictora_pose_library
 from products import pictora_master_image_control
 from products import pictora_character_canon
 from atlas.creative_organ_exploration import creative_organ_projection
@@ -95,6 +96,76 @@ def _starter_workflows() -> list[dict]:
             for name, controls in templates]
 
 
+def _resolve_master_pair(pair, references, temp):
+    if not isinstance(pair, dict) or set(pair) != {"pose", "identity"}:
+        raise ValueError("Master Pose + Identity requires both a pose master and an identity master.")
+    if references.keys() & pair.keys():
+        raise ValueError("Clear the manually uploaded pose and identity images before using the Master pair.")
+    proof = {}
+    for role in ("pose", "identity"):
+        row = pair[role]
+        if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or not re.fullmatch(r"[a-f0-9]{16}", row["id"])
+                or not isinstance(row.get("sha256"), str)
+                or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
+            raise ValueError(f"Invalid master {role} selection.")
+        payload, _, digest, filename = pictora_master_image_control.verified_image(row["id"])
+        if digest != row["sha256"]:
+            raise ValueError(f"The selected master {role} has changed. Refresh the gallery and select it again.")
+        suffix = Path(filename).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp"} or not payload or len(payload) > MAX_UPLOAD_BYTES:
+            raise ValueError(f"Master {role} must be PNG, JPG or WebP under 20 MB.")
+        path = temp / (role + suffix)
+        path.write_bytes(payload)
+        with Image.open(path) as opened:
+            opened.verify()
+        references[role] = path
+        proof[role] = {"asset_id": row["id"], "sha256": digest, "master_filename": Path(filename).name}
+    return proof
+
+
+def _resolve_pose_identity_v8(selection, references, temp):
+    """Resolve a catalogue pose + master identity entirely on the local server."""
+    if not isinstance(selection, dict) or set(selection) != {"pose", "identity"}:
+        raise ValueError("V8 conditioning requires exactly one pose and one identity selection.")
+    if references.keys() & {"pose", "pose_map", "identity"}:
+        raise ValueError("Remove manually uploaded pose/identity files before using V8 catalogue selection.")
+    pose_req, identity_req = selection["pose"], selection["identity"]
+    if not isinstance(pose_req, dict) or set(pose_req) != {"id", "source_sha256", "skeleton_sha256"}:
+        raise ValueError("Invalid V8 pose selection.")
+    if not isinstance(identity_req, dict) or set(identity_req) != {"id", "sha256"}:
+        raise ValueError("Invalid V8 identity selection.")
+    pose = pictora_pose_library.verified_pose(pose_req["id"])
+    if pose["source_sha256"] != pose_req["source_sha256"] or pose["skeleton_sha256"] != pose_req["skeleton_sha256"]:
+        raise ValueError("Selected pose assets changed. Refresh the pose library and select again.")
+    identity_bytes, _, identity_hash, identity_filename = pictora_master_image_control.verified_image(identity_req["id"])
+    if identity_hash != identity_req["sha256"]:
+        raise ValueError("Selected identity master changed. Refresh the master library and select again.")
+    def write_verified(role, payload, filename):
+        suffix = Path(filename).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp"} or not payload or len(payload) > MAX_UPLOAD_BYTES:
+            raise ValueError(f"V8 {role} asset must be PNG, JPG or WebP under 20 MB.")
+        target = temp / (role + suffix)
+        target.write_bytes(payload)
+        with Image.open(target) as opened:
+            opened.verify()
+        references[role] = target
+    write_verified("pose", pose["source_bytes"], pose["source_filename"])
+    write_verified("pose_map", pose["skeleton_bytes"], pose["skeleton_filename"])
+    write_verified("identity", identity_bytes, identity_filename)
+    return {
+        "pose": {"asset_id": pose["id"], "sha256": pose["source_sha256"], "label": pose["label"],
+                 "filename": pose["source_filename"], "skeleton_sha256": pose["skeleton_sha256"],
+                 "skeleton_filename": pose["skeleton_filename"], "variant": pose["variant"],
+                 "hand_detection": pose["hand_detection"], "camera_framing": pose["camera_framing"],
+                 "approval": pose["approval"], "commercial_clearance": pose["commercial_clearance"]},
+        "identity": {"asset_id": identity_req["id"], "sha256": identity_hash,
+                     "master_filename": Path(identity_filename).name},
+        "resolver": "pictora_pose_library.verified_pose + pictora_master_image_control.verified_image",
+        "schema": "dio.pictora.master_conditioning.v8",
+    }
+
+
 class EditorHandler(BaseHTTPRequestHandler):
     server_version = "DIO-PictoraEditor/0.1"
 
@@ -111,6 +182,14 @@ class EditorHandler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         if route == "/master-library.js":
             return self._send(200, (UI.parent / "master-library.js").read_bytes(), "text/javascript; charset=utf-8")
+        if route == "/pose-identity-v8.js":
+            return self._send(200, (UI.parent / "pose-identity-v8.js").read_bytes(), "text/javascript; charset=utf-8")
+        if route == "/character-studio-v1.js":
+            return self._send(200, (UI.parent / "character-studio-v1.js").read_bytes(), "text/javascript; charset=utf-8")
+        if route == "/character-studio-v1.css":
+            return self._send(200, (UI.parent / "character-studio-v1.css").read_bytes(), "text/css; charset=utf-8")
+        if route == "/character-studio-catalog.json":
+            return self._send(200, (UI.parent / "character-studio-catalog.json").read_bytes(), "application/json; charset=utf-8")
         if route == "/api/studio/master-library":
             try:
                 return self._json(200, pictora_master_library.catalog())
@@ -122,6 +201,26 @@ class EditorHandler(BaseHTTPRequestHandler):
             if image_data is None:
                 return self._json(404, {"error": "Thumbnail not found"})
             return self._send(200, image_data, "image/jpeg")
+        # PICTORA_POSE_LIBRARY_V1: verified catalogue and original-image delivery.
+        if route == "/api/studio/pose-library":
+            try:
+                return self._json(200, pictora_pose_library.catalog())
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                return self._json(503, {"error": "Pose catalogue unavailable: " + str(exc)})
+
+        pose_source_match = re.fullmatch(
+            r"/api/studio/pose-library/source/([a-z0-9][a-z0-9_-]{2,95})",
+            route,
+        )
+        if pose_source_match:
+            try:
+                payload, mime, digest = pictora_pose_library.source_image(
+                    pose_source_match.group(1)
+                )
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                return self._json(409, {"error": "Pose image unavailable or unverified: " + str(exc)})
+            return self._send(200, payload, mime)
+
         if route == "/api/studio/character-canons":
             try:
                 return self._json(200, pictora_character_canon.catalog())
@@ -312,7 +411,7 @@ class EditorHandler(BaseHTTPRequestHandler):
             if request.get("owner_authorized") is not True:
                 return self._json(403, {"error": "Confirm rights or permission for all source and reference images."})
             inputs = request.get("images") or {}
-            if not isinstance(inputs, dict) or set(inputs) - {"source", "mask", "pose", "identity", "composition", "face_reference"}:
+            if not isinstance(inputs, dict) or set(inputs) - {"source", "mask", "pose", "pose_map", "identity", "composition", "face_reference"}:
                 return self._json(400, {"error": "Unsupported reference image role."})
             with tempfile.TemporaryDirectory(prefix="pictora-studio-") as temp:
                 references = {}
@@ -330,7 +429,17 @@ class EditorHandler(BaseHTTPRequestHandler):
                     with Image.open(path) as opened:
                         opened.verify()
                     references[role] = path
-                receipt = run_studio_job(dict(request.get("settings") or {}), references, owner_authorized=True)
+                pair_request = request.get("master_pair")
+                v8_selection = request.get("master_pair_v8")
+                if pair_request is not None and v8_selection is not None:
+                    return self._json(400, {"error": "Use either legacy Master Pair or V8 catalogue selection, not both."})
+                pair_proof = None
+                if v8_selection is not None:
+                    pair_proof = _resolve_pose_identity_v8(v8_selection, references, Path(temp))
+                elif pair_request is not None:
+                    pair_proof = _resolve_master_pair(pair_request, references, Path(temp))
+                receipt = run_studio_job(dict(request.get("settings") or {}), references,
+                                         owner_authorized=True, master_pair=pair_proof)
             job_id = receipt["job_id"]
             source = (receipt.get("original_inputs") or {}).get("source") or {}
             return self._json(200, {"job_id": job_id, "image_url": f"/api/studio/jobs/{job_id}/result",

@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BATCH = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_CURRICULUM_RANDOMIZED_SPINE_CUSTOMER_GRADE_BATCH_20261104_V27'
-INPUT_BATCH = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_CURRICULUM_RANDOMIZED_SPINE_SYNTHETIC_GRADE_BATCH_20261104_V27'
+BATCH = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_CURRICULUM_RANDOMIZED_SPINE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1'
+INPUT_BATCH = ROOT / 'acceptance_runs/68-product-sellability-20261027/HOMS_CURRICULUM_RANDOMIZED_SPINE_SYNTHETIC_GRADE_BATCH_20261105_G12_SOURCEFIX_V1'
 ASSIGNMENTS = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/RANDOM_SUBJECT_ASSIGNMENTS.json'
 
 

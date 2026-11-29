@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BATCH = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261104_V23"
+BATCH = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1"
 ASSIGNMENT = ROOT / "deliverables/homs_random_grade_exam_set_20261101/RANDOM_SUBJECT_ASSIGNMENTS.json"
 OUTPUT = BATCH / "index.html"
 MANIFEST = BATCH / "HOMS_MODERATE_MASTER_INDEX_MANIFEST.json"

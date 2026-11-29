@@ -280,6 +280,22 @@ def build_golden_fulfilment_request(
     if scope["state"] != "SUFFICIENT":
         raise ValueError(f"Phase 7 representative scope is not sufficient: {family_id}")
 
+    # This synthetic golden fixture explicitly represents one
+    # controlled document. Do not infer document count from pages.
+    fixture_case = load_case(state_root, case_id)
+    if fixture_case is None:
+        raise ValueError("Phase 7 controlled fixture case missing")
+    update_case(
+        state_root, fixture_case,
+        patch={"scope": {"customer_stated": {
+            "observations": [{
+                "source": "phase7_controlled_fixture",
+                "quantities": [{"unit": "document", "value": 1}],
+            }]
+        }}},
+        evidence_ref="phase7:explicit-one-document-fixture",
+    )
+
     quote_result = prepare_quote(dio_root, state_root, case_id)
     if quote_result["decision"] == "NEEDS_YOU":
         quote_result = approve_operator_review_quote(

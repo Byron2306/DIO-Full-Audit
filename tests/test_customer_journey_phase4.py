@@ -362,7 +362,37 @@ def test_scope_identity_accepts_phase2_machine_id_with_canonical_product_name(tm
         evidence_ref="customer:phase4-real-scope",
     )
     scope = assess_scope(DIO_ROOT, tmp_path, case["case_id"])
+
+    # Explicit controlled-fixture fact: one document, not
+    # an inferred conversion from one page.
+    from presence_core.customer_cases import load_case, update_case
+    from presence_core.intake_scope_quote import approve_operator_review_quote
+
+    stored = load_case(tmp_path, case["case_id"])
+    assert stored is not None
+    update_case(
+        tmp_path, stored,
+        patch={"scope": {"customer_stated": {
+            "observations": [{
+                "source": "phase4_controlled_fixture",
+                "quantities": [{"unit": "document", "value": 1}],
+            }]
+        }}},
+        evidence_ref="test:explicit-one-document",
+    )
+
     quote = prepare_quote(DIO_ROOT, tmp_path, case["case_id"])
+    if quote["decision"] == "NEEDS_YOU":
+        quote = approve_operator_review_quote(
+            DIO_ROOT,
+            tmp_path,
+            case["case_id"],
+            approved_by="operator:phase4-controlled-test",
+            approved_amount_zar=int(
+                quote["pricing_reference"]["amount_zar"]
+            ),
+            evidence_ref="test:phase4-operator-quote-review",
+        )
     record_controlled_test_settlement(
         tmp_path,
         case["case_id"],

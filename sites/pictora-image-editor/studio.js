@@ -355,6 +355,7 @@
       const clearButton=document.querySelector(`[data-clear-reference="${role}"]`);
       if(clearButton) clearButton.disabled=!input.files?.length;
     }
+    window.dispatchEvent(new Event('pictora-reference-support'));
   }
 
   for(const role of ['pose','identity','composition','face_reference']) {
@@ -838,11 +839,117 @@ $('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,ca
   });
   // PICTORA_MASTER_IMAGE_CONTROL_V4: references native input elements, no surrogate uploads.
   window.__pictoraMasterImageInputsV4={source,pose:$('poseRef')};
+  window.__pictoraMasterPairV5Available=()=>{
+    const profile=modelProfiles[$('studioCheckpoint').value];
+    return $('studioMode').value==='generate' && Boolean(profile?.compatible &&
+      profile?.reference_controls?.pose && profile?.reference_controls?.identity &&
+      studioFeatures.pose?.available && studioFeatures.identity?.available);
+  };
+
+  // PICTORA_LOCKED_DEPTH_REPLAY_V1
+  let lockedReplayRequested = false;
+  const lockedButton = document.createElement('button');
+  lockedButton.type = 'button';
+  lockedButton.textContent = 'Render locked upright kneel · Krea2 depth';
+  lockedButton.title = 'Replays the tested map, checkpoint, LoRA and prompt. Does not use the current editor wording.';
+  const lockedHelp = document.createElement('p');
+  lockedHelp.textContent = 'Locked 00003 replay uses the tested Krea2 graph and depth map. Your current prompts and model selection stay unchanged. The regular Render button still uses your editor settings.';
+  $('studioRender').before(lockedButton, lockedHelp);
+  lockedButton.onclick = () => {
+    if ($('studioRender').disabled) {status('Wait for ComfyUI to be ready.');return;}
+    lockedReplayRequested = true;
+    try {$('studioRender').click();} finally {lockedReplayRequested = false;}
+  };
+
+  // PICTORA_EDITABLE_DEPTH_V1
+  const depthBox = document.createElement('fieldset');
+  depthBox.className = 'pictora-verified-depth';
+  const depthTitle = document.createElement('legend');
+  depthTitle.textContent = 'Pose conditioning for normal Render';
+  depthBox.append(depthTitle);
+  function depthSelect(label, id, options) {
+    const wrap = document.createElement('label');
+    wrap.textContent = label + ' ';
+    const control = document.createElement('select');
+    control.id = id;
+    for (const [value, text] of options) control.add(new Option(text, value));
+    wrap.append(control);
+    depthBox.append(wrap);
+    return control;
+  }
+  const depthPose = depthSelect('Map', 'pictoraDepthPose', [
+    ['', 'None · use current editor / text pose'],
+    ['kneel_upright_open_00003_v1', 'Upright open kneel · verified 00003 map']
+  ]);
+  const depthIdentity = depthSelect('Identity LoRA', 'pictoraDepthIdentity', [
+    ['canon065', 'Lilith canon · 0.65'], ['off', 'Off · keep baseline character wording']
+  ]);
+  const depthStyle = depthSelect('Style', 'pictoraDepthStyle', [
+    ['baseline', 'Replay baseline'], ['crimson', 'Glossy crimson · 00429-inspired'], ['soft', 'Soft studio anime']
+  ]);
+  const depthWardrobe = depthSelect('Wardrobe', 'pictoraDepthWardrobe', [
+    ['baseline', 'Replay baseline'], ['tailored', 'Tailored velvet and ivory'], ['cloak', 'Charcoal tunic and cloak']
+  ]);
+  const depthHint = document.createElement('p');
+  depthHint.setAttribute('role','status');
+  depthBox.append(depthHint);
+  $('studioRender').before(depthBox);
+  const depthCheckpoint = 'nudeFashionV1Krea2_v10_full_bf16.safetensors';
+  const depthSetup = document.createElement('button');
+  depthSetup.type = 'button';
+  depthSetup.textContent = 'Set tested Krea2 model and Generate mode';
+  depthBox.insertBefore(depthSetup, depthHint);
+  function depthCompatible() {
+    return $('studioCheckpoint').value === depthCheckpoint && $('studioMode').value === 'generate';
+  }
+  function updateDepthHint() {
+    const active = Boolean(depthPose.value);
+    for(const el of [depthStyle,depthWardrobe,depthIdentity]) el.disabled = !active;
+    depthSetup.hidden = !active || depthCompatible();
+    depthHint.textContent = !active
+      ? 'No locked depth map selected. The Master Library pose wording is text only; other attached references use their existing controls.'
+      : depthCompatible()
+        ? 'Verified 00003 map selected. Normal Render uses the map and these controls, with the tested 512 × 768 canvas, seed and sampler. Freeform prompts and other references are not used on this route.'
+        : '00003 is selected but cannot render until Generate mode and the tested Krea2 checkpoint are active.';
+  }
+  depthSetup.onclick = () => {
+    const model = $('studioCheckpoint');
+    if (![...model.options].some(o=>o.value===depthCheckpoint && !o.disabled)) {
+      status('The tested Krea2 checkpoint is not available.');return;
+    }
+    model.value = depthCheckpoint;
+    model.dispatchEvent(new Event('change'));
+    $('studioMode').value = 'generate';
+    $('studioMode').dispatchEvent(new Event('change'));
+    updateDepthHint();
+  };
+  // Bind only actual pose-picker changes. A library thumbnail remains a preview.
+  document.addEventListener('change', event => {
+    if (event.target?.id !== 'masterPosePreset') return;
+    depthPose.value = event.target.value === 'kneel_upright_open_00003_v1'
+      ? event.target.value : '';
+    updateDepthHint();
+  });
+  depthPose.addEventListener('change',updateDepthHint);
+  $('studioMode').addEventListener('change',updateDepthHint);
+  $('studioCheckpoint').addEventListener('change',updateDepthHint);
+  updateDepthHint();
   $('studioRender').addEventListener('click', async()=>{
+
+    const lockedReplay = lockedReplayRequested;
+    const editableDepth = !lockedReplay && Boolean(depthPose.value);
+    if(editableDepth && !depthCompatible()){
+      status('Set the tested Krea2 model and Generate mode, or select no depth map.');return;
+    }
+    if((lockedReplay || editableDepth) && (window.__pictoraMasterPairV5 || window.__pictoraMasterPairV8 ||
+       ['source','mask','poseRef','identityRef','compositionRef','face_referenceRef'].some(id=>$(id)?.files?.length) ||
+       source.files[0] || mask.files[0])) {
+      status('Clear attached images and catalogue pairs before using verified depth.');return;
+    }
     if(!$('studioRights').checked){status('Confirm image and reference permissions before rendering.');return;}
     const mode=$('studioMode').value;
-    if(mode!=='generate'&&!source.files[0]){status('Choose a source image.');return;}
-    if(['inpaint','reshape'].includes(mode)&&!mask.files[0]){
+    if(!lockedReplay&&mode!=='generate'&&!source.files[0]){status('Choose a source image.');return;}
+    if(!lockedReplay&&['inpaint','reshape'].includes(mode)&&!mask.files[0]){
       if(!canvas.width||!canvas.height){status('Wait for the source image preview to finish loading, then paint or upload a mask.');return;}
       if(!ctx.getImageData(0,0,canvas.width,canvas.height).data.some(x=>x)){status('Paint the inpaint region or upload a mask.');return;}
     }
@@ -865,7 +972,20 @@ $('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,ca
         differential_strength:Number($('studioDifferential').value)
       };
       const pureKreaPrompt = mode==='generate' && /krea2/i.test(settings.checkpoint);
+      // PICTORA_EXPLICIT_POSE_ROUTE_V1
+      if(pureKreaPrompt && $('poseRef').files[0])
+        throw new Error('Krea Generate will not use this pose upload. Clear the upload for text-only generation, or use the validated ComfyUI depth workflow.');
       if(pureKreaPrompt) delete settings.pose_strength;
+      // PICTORA_CHARACTER_STUDIO_V1: remove legacy prompt-layer markers
+      // BEFORE the older compiler flattens them into indistinguishable text.
+      const characterStudioApply=window.__pictoraCharacterStudioBeforeRenderV1;
+      if(characterStudioApply) characterStudioApply(settings);
+      const compileText=window.__pictoraCompilePromptTextV1;
+      if(compileText){
+        settings.prompt=compileText(settings.prompt);
+        settings.negative_prompt=compileText(settings.negative_prompt);
+      }
+      const characterStudioDepth=window.__pictoraCharacterStudioDepthV1?.() || null;
       const canonReceipt=window.__pictoraCharacterCanonReceipt;
       if(canonReceipt && $('studioPrompt').value.includes(canonReceipt.positive) && $('studioNegative').value.includes(canonReceipt.negative)){
         settings.character_canon_id=canonReceipt.id;
@@ -883,11 +1003,18 @@ $('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,ca
         settings.master_image_role=chosenMaster.role;
         settings.master_image_provenance='client_reported_verified_master_input';
       }
+      const masterPair=window.__pictoraMasterPairV5 || null;
+      const masterPairV8=window.__pictoraMasterPairV8 || null;
+      if(masterPair && masterPairV8) throw new Error('Clear either the legacy V5 pair or the V8 catalogue pair; only one conditioning pair may be active.');
+      if((masterPair || masterPairV8) && !window.__pictoraMasterPairV5Available())
+        throw new Error('Pose + Identity requires Generate mode and a checkpoint with both OpenPose and FaceID available. Krea 2 is not admitted for pose conditioning.');
+      if((masterPair || masterPairV8) && ($('poseRef').files[0] || $('identityRef').files[0]))
+        throw new Error('Clear manually uploaded Pose and Identity references before using a catalogue pair.');
       const images={};
       for(const [role,input] of [['source',source],['pose',$('poseRef')],['identity',$('identityRef')],['face_reference',$('face_referenceRef')],['composition',$('compositionRef')]]) {
-        if(input.files[0] && !(pureKreaPrompt && role==='pose') && (role!=='source'||mode!=='generate')) images[role]={filename:input.files[0].name,base64:await b64(input.files[0])};
+        if(input.files[0] && !(masterPairV8 && ['pose','identity'].includes(role)) && (role!=='source'||mode!=='generate')) images[role]={filename:input.files[0].name,base64:await b64(input.files[0])};
       }
-      if(['inpaint','reshape'].includes(mode)) {
+      if(!lockedReplay&&['inpaint','reshape'].includes(mode)) {
         const maskFile=mask.files[0] || new File([await canvasBlob()],'painted-mask.png',{type:'image/png'});
         images.mask={filename:maskFile.name,base64:await b64(maskFile)};
       }
@@ -896,7 +1023,13 @@ $('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,ca
       } catch (_) {
         $('studioPresetStatus').textContent='Browser settings could not be saved; continuing with this render.';
       }
-      const response=await fetch('/api/studio/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,images,owner_authorized:true})});
+      const response=await fetch('/api/studio/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(lockedReplay ? {settings:{locked_depth_replay:'kneel_upright_open_00003_v1'},images:{},owner_authorized:true} : editableDepth ? {settings:{
+        locked_depth_pose:depthPose.value,mode:settings.mode,checkpoint:settings.checkpoint,
+        depth_style:characterStudioDepth ? 'baseline' : depthStyle.value,
+        depth_wardrobe:characterStudioDepth ? 'baseline' : depthWardrobe.value,
+        depth_identity:characterStudioDepth ? 'canon065' : depthIdentity.value,
+        ...(characterStudioDepth ? {character_studio_depth:characterStudioDepth} : {})
+      },images:{},owner_authorized:true} : {settings,images,owner_authorized:true,...(masterPair ? {master_pair:masterPair} : {}),...(masterPairV8 ? {master_pair_v8:masterPairV8} : {})})});
       const result=await response.json(); if(!response.ok)throw new Error(result.error || 'Render failed');
       await showResult(
         result.image_url,
@@ -907,7 +1040,10 @@ $('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,ca
       );
 
       status(
-        'Render complete · displayed result verified byte-for-byte.'
+        characterStudioDepth ? 'Character Studio complete · server-resolved 00003 depth map and selected wardrobe/style. Inspect the receipt and verify the visual result.' :
+        settings.character_studio ? 'Character Studio complete · text choices were compiled; no pose map was claimed. Review result and receipt.' :
+        (masterPair || masterPairV8) ? 'Render complete · Pose + FaceID connections verified by the server. Review pose and likeness in the image.' :
+          'Render complete · displayed result verified byte-for-byte.'
       );
 
       history();

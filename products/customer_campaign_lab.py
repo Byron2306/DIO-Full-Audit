@@ -63,6 +63,42 @@ def build_campaign_lab_package(packet: Mapping[str, Any], output_dir: str | Path
     product["accent"] = accent
     product["landing_page"] = str(product.get("landing_page") or "")
 
+    revision = packet.get("operator_revision")
+    normalized_revision = None
+    if revision is not None:
+        if not isinstance(revision, Mapping):
+            raise ValueError("operator_revision must be a structured revision record")
+        allowed = {"schema", "revision_id", "operator_id", "reason", "control_field", "from_value",
+                   "to_value", "baseline_receipt_sha256", "source_text_sha256"}
+        if set(revision) != allowed or revision.get("schema") != "dio.campaign_lab.operator_revision.v1":
+            raise ValueError("operator_revision fields or schema are not recognized")
+        if revision.get("control_field") != "product.accent":
+            raise ValueError("only the product.accent presentation control is supported in this revision route")
+        for field in ("revision_id", "operator_id", "reason"):
+            if not str(revision.get(field) or "").strip():
+                raise ValueError(f"operator_revision.{field} is required")
+        from_value = str(revision.get("from_value") or "")
+        to_value = str(revision.get("to_value") or "")
+        if not _HEX.fullmatch(from_value) or not _HEX.fullmatch(to_value) or from_value.casefold() == to_value.casefold():
+            raise ValueError("operator_revision requires two distinct valid six-digit color values")
+        if accent.casefold() != to_value.casefold():
+            raise ValueError("product.accent must equal the operator-selected revision value")
+        for field in ("baseline_receipt_sha256", "source_text_sha256"):
+            if not re.fullmatch(r"[a-f0-9]{64}", str(revision.get(field) or "")):
+                raise ValueError(f"operator_revision.{field} must be a lowercase SHA-256 digest")
+        source_hash = hashlib.sha256(source_text.encode("utf-8")).hexdigest()
+        if revision["source_text_sha256"] != source_hash:
+            raise ValueError("operator revision source hash does not match the current unchanged brief")
+        normalized_revision = {
+            **{key: str(revision[key]).strip() for key in ("revision_id", "operator_id", "reason", "control_field", "from_value", "to_value")},
+            "schema": revision["schema"],
+            "baseline_receipt_sha256": revision["baseline_receipt_sha256"],
+            "source_text_sha256": source_hash,
+            "source_content_changed": False,
+            "claim_rewrite_authorized": False,
+            "external_effects": False,
+        }
+
     image_raw = Path(_field(packet.get("source_image_path"), "source_image_path")).expanduser().resolve()
     proof_raw = Path(_field(packet.get("proof_asset_path"), "proof_asset_path")).expanduser().resolve()
     if not image_raw.is_file() or not proof_raw.is_file():
@@ -79,6 +115,10 @@ def build_campaign_lab_package(packet: Mapping[str, Any], output_dir: str | Path
     if out.exists() and any(out.iterdir()):
         raise ValueError("Campaign Lab output directory must be empty")
     out.mkdir(parents=True, exist_ok=True)
+    revision_path = None
+    if normalized_revision is not None:
+        revision_path = out / "CUSTOMER_OPERATOR_REVISION.json"
+        revision_path.write_text(json.dumps(normalized_revision, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     sources = out / "customer_sources"
     sources.mkdir()
     proof_copy = sources / ("proof" + (proof_raw.suffix or ".txt"))
@@ -176,6 +216,8 @@ def build_campaign_lab_package(packet: Mapping[str, Any], output_dir: str | Path
         "proof_asset_sha256": _sha(proof_copy),
         "source_binding_receipt": str(binding_path.relative_to(out)),
         "source_binding_receipt_sha256": _sha(binding_path),
+        "operator_revision": ({"path": str(revision_path.relative_to(out)), "sha256": _sha(revision_path)}
+                              if revision_path is not None else None),
         "customer_family": family,
         "artifact_count": len(files),
         "artifacts": files,

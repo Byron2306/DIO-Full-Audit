@@ -104,14 +104,14 @@ HOMS_ASSESS_QUALITY_REPORT = OUTPUT / 'HOMS_ASSESS_FEEDBACK_UNIT_CONSISTENCY_GAT
 NATIVE_EXTENSION_BATCH = OUTPUT / 'canon-extension-native-current-chain-20261101/isolated-root/state/product_grade/canon_extensions/NATIVE_CANON_EXTENSION_PRODUCT_GRADE_BATCH_RECEIPT.json'
 NATIVE_EXTENSION_MATERIALIZATION = OUTPUT / 'canon-extension-native-current-chain-20261101/isolated-root/CURRENT_PROFILE_MATERIALIZATION_BATCH_RECEIPT.json'
 HOMS_GRADE_EXAM_AUDIT = OUTPUT / 'HOMS_RANDOM_GRADE_EXAM_SET_CONTENT_AUDIT_20261102.json'
-HOMS_GRADE12_CAPS_MAPPING_EVIDENCE = OUTPUT / 'HOMS_GRADE12_BUSINESS_CAPS_MAPPING_CORRECTION_20261101.json'
+HOMS_GRADE12_CAPS_MAPPING_EVIDENCE = OUTPUT / 'HOMS_GRADE12_BUSINESS_CAPS_MAPPING_CORRECTION_20261105_V2.json'
 HOMS_GRADE_EXAM_PDF_MANIFEST = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/PRINT_READY_PDF_MANIFEST.json'
 FUNDING_FINDER_LIVE_REFRESH = OUTPUT / 'FUNDINGFINDER_LIVE_REFRESH_RECEIPT_20261104_V3.json'
 FUNDING_FINDER_LIVE_CUSTOMER_ROUTE = OUTPUT / 'FUNDINGFINDER_LIVE_CUSTOMER_ROUTE_20261104_V3'
 FUNDING_FINDER_LIVE_CUSTOMER_PACKET = OUTPUT / 'FUNDINGFINDER_LIVE_CUSTOMER_ROUTE_PACKET_20261104_V3.json'
-FUNDING_FINDER_SERVICESETA_ROUTE = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_ROUTE_20261104_V11'
-FUNDING_FINDER_SERVICESETA_PACKET = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_PACKET_20261104_V11.json'
-FUNDING_FINDER_SERVICESETA_EVIDENCE = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_ROUTE_20261104_V11.json'
+FUNDING_FINDER_SERVICESETA_ROUTE = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_ROUTE_20261105_V12'
+FUNDING_FINDER_SERVICESETA_PACKET = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_PACKET_20261105_V12.json'
+FUNDING_FINDER_SERVICESETA_EVIDENCE = OUTPUT / 'FUNDINGFINDER_SERVICESETA_CUSTOMER_ROUTE_20261105_V12.json'
 FUNDING_FINDER_THREE_WINDOW_RUN = OUTPUT / 'FUNDINGFINDER_SERVICESETA_THREE_WINDOW_REVIEW_20261104_V4'
 FUNDING_FINDER_THREE_WINDOW_DATA = FUNDING_FINDER_THREE_WINDOW_RUN / 'THREE_WINDOW_REVIEW.json'
 FUNDING_FINDER_THREE_WINDOW_RECEIPT = FUNDING_FINDER_THREE_WINDOW_RUN / 'THREE_WINDOW_REVIEW_RECEIPT.json'
@@ -159,12 +159,13 @@ HOMS_ASSESS_COMPLETE_ANSWER_SURFACE = OUTPUT / 'HOMS_ASSESS_DEFINITION_CONFLICT_
 HOMS_ASSESS_DISTANCE_CONFLICT_SURFACE = OUTPUT / 'HOMS_ASSESS_DEFINITION_CONFLICT_PROBE_20261102/EXECUTION_V4'
 EVIDEX_SCOPE_COMPARABILITY_DEMO = OUTPUT / 'EVIDEX_SCOPE_COMPARABILITY_DEMO_20261104_V6'
 EVIDEX_ATTACHED_SOURCE_DEMO = OUTPUT / 'EVIDEX_ATTACHED_SOURCE_DEMO_20261102_V1'
+EVIDEX_WORKSHOP_RECONCILIATION_DEMO = OUTPUT / 'EVIDEX_WORKSHOP_RECONCILIATION_DEMO_20261105_V13'
 HOMS_ASSESS_POINTWISE_RECOVERY_COMPARISON = OUTPUT / 'HOMS_ASSESS_POINTWISE_PROMPT_RECOVERY_COMPARISON_20261103.json'
 HOMS_CURRICULUM_CAPS_EVIDENCE = OUTPUT / 'HOMS_CURRICULUM_CAPS_SOURCE_BOUND_EVIDENCE_20261101.json'
 HOMS_CURRICULUM_TRACEABILITY_EVIDENCE = OUTPUT / 'HOMS_CURRICULUM_TRACEABILITY_EVIDENCE_20261101.json'
 HOMS_CURRICULUM_CUSTOMER_EXECUTION = OUTPUT / 'HOMS_CURRICULUM_CUSTOMER_PACKET_EXECUTION_20261105_V3'
-HOMS_CURRICULUM_RANDOMIZED_SPINE_BATCH = OUTPUT / 'HOMS_CURRICULUM_RANDOMIZED_SPINE_CUSTOMER_GRADE_BATCH_20261104_V27'
-HOMS_CURRICULUM_RANDOMIZED_SPINE_INPUT_BATCH = OUTPUT / 'HOMS_CURRICULUM_RANDOMIZED_SPINE_SYNTHETIC_GRADE_BATCH_20261104_V27'
+HOMS_CURRICULUM_RANDOMIZED_SPINE_BATCH = OUTPUT / 'HOMS_CURRICULUM_RANDOMIZED_SPINE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1'
+HOMS_CURRICULUM_RANDOMIZED_SPINE_INPUT_BATCH = OUTPUT / 'HOMS_CURRICULUM_RANDOMIZED_SPINE_SYNTHETIC_GRADE_BATCH_20261105_G12_SOURCEFIX_V1'
 HOMS_CURRICULUM_MASTER_INDEX = HOMS_CURRICULUM_RANDOMIZED_SPINE_BATCH / 'index.html'
 HOMS_CURRICULUM_MASTER_INDEX_MANIFEST = HOMS_CURRICULUM_RANDOMIZED_SPINE_BATCH / 'HOMS_CURRICULUM_MASTER_INDEX_MANIFEST.json'
 HOMS_EXAM_LEARNING_EVIDENCE = OUTPUT / 'HOMS_EXAM_LEARNING_INTEGRATION_EVIDENCE_20261101.json'
@@ -254,9 +255,9 @@ HOMS_LEARNING_STUDIO_MASTER_INDEX_MANIFEST = HOMS_LEARNING_STUDIO_BATCH / 'HOMS_
 HOMS_LEARNING_STUDIO_CUSTOMER_DEMO = OUTPUT / 'HOMS_LEARNING_STUDIO_CUSTOMER_PACKET_EXECUTION_20261102_G01_V1'
 HOMS_LEARNING_STUDIO_CUSTOMER_GRADE_BATCH = OUTPUT / 'HOMS_LEARNING_STUDIO_CUSTOMER_GRADE_BATCH_20261104_V30'
 HOMS_EXAM_CUSTOMER_DEMO = OUTPUT / 'HOMS_EXAM_CUSTOMER_PACKET_EXECUTION_20261102_G03_V1'
-HOMS_EXAM_CUSTOMER_GRADE_BATCH = OUTPUT / 'HOMS_EXAM_CUSTOMER_GRADE_BATCH_20261104_V45'
-HOMS_BEST_EXAM_CANDIDATE_SHORTLIST = OUTPUT / 'HOMS_BEST_EXAM_CANDIDATES_SHORTLIST_20261104.json'
-HOMS_CURATED_CANDIDATE_BUNDLE = ROOT / 'deliverables/homs_best_randomized_exam_candidates_20261104_v2'
+HOMS_EXAM_CUSTOMER_GRADE_BATCH = OUTPUT / 'HOMS_EXAM_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V2'
+HOMS_BEST_EXAM_CANDIDATE_SHORTLIST = OUTPUT / 'HOMS_BEST_EXAM_CANDIDATES_SHORTLIST_20261105_V4.json'
+HOMS_CURATED_CANDIDATE_BUNDLE = ROOT / 'deliverables/homs_best_randomized_exam_candidates_20261105_v4'
 HOMS_GRADE12_ACCURACY_REVISION = OUTPUT / 'HOMS_GRADE12_BUSINESS_STUDIES_ACCURACY_REVISION_20261104.json'
 HOMS_SUBJECT_REPRODUCIBILITY_AUDIT = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/RANDOM_SUBJECT_REPRODUCIBILITY_AUDIT_20261102.json'
 CPDPROOF_ATTACHMENT_DATE_REVIEW_DEMO = OUTPUT / 'CPDPROOF_ATTACHMENT_DATE_REVIEW_20261102_V2'
@@ -265,7 +266,7 @@ CPDPROOF_PDF_ATTACHMENT_REVIEW = OUTPUT / 'CPDPROOF_PDF_ATTACHMENT_REVIEW_202611
 PROMOTIONPROOF_ATTACHMENT_RECONCILIATION_DEMO = OUTPUT / 'PROMOTIONPROOF_ATTACHMENT_RECONCILIATION_20261102_V1'
 PROMOTIONPROOF_PDF_ATTACHMENT_REVIEW = OUTPUT / 'PROMOTIONPROOF_PDF_ATTACHMENT_REVIEW_20261102_V2'
 HOMS_MODERATE_CUSTOMER_DEMO = OUTPUT / 'HOMS_MODERATE_CUSTOMER_PACKET_EXECUTION_20261102_G03_V1'
-HOMS_MODERATE_CUSTOMER_GRADE_BATCH = OUTPUT / 'HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261104_V34'
+HOMS_MODERATE_CUSTOMER_GRADE_BATCH = OUTPUT / 'HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1'
 HOMS_MODERATE_MASTER_INDEX = HOMS_MODERATE_CUSTOMER_GRADE_BATCH / 'index.html'
 HOMS_MODERATE_MASTER_INDEX_MANIFEST = HOMS_MODERATE_CUSTOMER_GRADE_BATCH / 'HOMS_MODERATE_MASTER_INDEX_MANIFEST.json'
 HOMS_ASSESS_CUSTOMER_DEMO = OUTPUT / 'HOMS_ASSESS_SCORE_FIELD_GATE_EXECUTION_20261101_V1'
@@ -280,7 +281,7 @@ HOMS_ASSESS_DEFINITION_CONFLICT_DEMO = OUTPUT / 'HOMS_ASSESS_DEFINITION_CONFLICT
 HOMS_ASSESS_CONFLICT_HOLD_DEMO = OUTPUT / 'HOMS_ASSESS_SCORE_FIELD_GATE_EXECUTION_20261101_V1'
 HOMS_ASSESS_CONFLICT_HOLD_EVIDENCE = OUTPUT / 'HOMS_ASSESS_CUSTOMER_PACKET_EXECUTION_20261103_G10_V29/HOMS_ASSESS_CONFLICT_HOLD_PRESENTATION_20261101_V31.json'
 HOMS_QUESTION_CAPS_ALIGNMENT = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/CAPS_QUESTION_ALIGNMENT_ALL_GRADES_20261101.json'
-HOMS_CAPS_SOURCE_EXCERPT_REVIEW = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/caps_source_excerpt_reviews_20261104_v28'
+HOMS_CAPS_SOURCE_EXCERPT_REVIEW = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/caps_source_excerpt_reviews_20261105_v30'
 HOMS_ACCREDITATION_CUSTOMER_EVIDENCE = OUTPUT / 'HOMS_ACCREDITATION_CUSTOMER_PACKET_EVIDENCE_20261101.json'
 HOMS_ACCREDITATION_CUSTOMER_RUN = OUTPUT / 'HOMS_ACCREDITATION_CUSTOMER_PACKET_EXECUTION_20261101_V4'
 HOMS_ACCREDITATION_REVIEW_WORKSPACE = HOMS_ACCREDITATION_CUSTOMER_RUN / 'customer_delivery/ACCREDITATION_REVIEW_WORKSPACE.html'
@@ -300,13 +301,15 @@ ACCESSIBLE_PUBLISH_LIVE_BROWSER_DEMO = OUTPUT / 'ACCESSIBLE_PUBLISH_CUSTOMER_EXE
 ACCESSIBLE_PUBLISH_CUSTOMER_REVIEW_BUNDLE = OUTPUT / 'ACCESSIBLE_PUBLISH_CUSTOMER_REVIEW_BUNDLE_20261104_V1'
 ACCESSIBLE_PUBLISH_INTERACTION_DEMO = OUTPUT / 'ACCESSIBLE_PUBLISH_CUSTOMER_EXECUTION_20261102_V9'
 ACCESSIBLE_PUBLISH_LINK_FORM_DEMO = OUTPUT / 'ACCESSIBLE_PUBLISH_LINK_FORM_DEMO_20261102_V1'
-DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO = OUTPUT / 'DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261106_V2'
+DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO = OUTPUT / 'DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261105_V9'
 DOCUMENT_STUDIO_EDIT_REVIEW_WORKSPACE = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'DOCUMENT_STUDIO_EDIT_TECHNICAL_REVIEW.html'
 DOCUMENT_STUDIO_EDIT_REVIEW_WORKSPACE_RECEIPT = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'DOCUMENT_STUDIO_EDIT_TECHNICAL_REVIEW_RECEIPT.json'
 DIO_AI_ASSURANCE_CONTROLLED_EXECUTION = OUTPUT / 'DIO_AI_ASSURANCE_CONTROLLED_EXECUTION_20261101_V1'
 DIO_AI_ASSURANCE_TELEMETRY_BINDING_DEMO = OUTPUT / 'DIO_AI_ASSURANCE_TELEMETRY_CASE_BINDING_20261102_V2'
 CAMPAIGN_LAB_CUSTOMER_DEMO = OUTPUT / 'CAMPAIGN_LAB_CUSTOMER_EXECUTION_20261102_V2'
 CAMPAIGN_LAB_WORKFLOW_DEMO_EVIDENCE = OUTPUT / 'CAMPAIGN_LAB_WORKFLOW_DEMO_REFRESH_20261102_V2.json'
+CAMPAIGN_LAB_MULTI_BRIEF_PROOF = OUTPUT / 'CAMPAIGN_LAB_MULTI_BRIEF_PROOF_20261105_V2'
+CAMPAIGN_LAB_OPERATOR_REVISION = OUTPUT / 'CAMPAIGN_LAB_OPERATOR_REVISION_20261105_V3'
 CAMPAIGN_LAB_REVIEW_SURFACE = OUTPUT / 'CAMPAIGN_LAB_REVIEW_SURFACE_20261102_V1'
 AGENT_AUTHORITY_CUSTOMER_DEMO = OUTPUT / 'AGENT_AUTHORITY_CUSTOMER_EXECUTION_20261102_V1'
 CONTRACTPROOF_CUSTOMER_DEMO = OUTPUT / 'CONTRACTPROOF_CUSTOMER_EXECUTION_20261102_V1'
@@ -332,6 +335,7 @@ VAMP_REVIEW_SURFACE_ROUTES = {
 }
 SOPHIA_SERAPH_PROCESS_PROOF_BATCH = OUTPUT / 'SOPHIA_SERAPH_PROCESS_PROOF_20261102_V2'
 SOPHIA_SERAPH_LIVE_PROCESS_BATCH = OUTPUT / 'SOPHIA_SERAPH_PROCESS_PROOF_20261102_V3_LIVE'
+SOPHIA_REFERENCE_BINDING_REVIEW = OUTPUT / 'SOPHIA_REFERENCE_BINDING_REVIEW_20261105_V1'
 SERAPH_TELEMETRY_AI_PROFILE_BATCH = OUTPUT / 'SERAPH_TELEMETRY_AI_PROFILE_EXECUTIONS_20261108_V8'
 
 
@@ -2781,9 +2785,12 @@ def build_qualification() -> dict:
                 grade12 = next(row for row in alignment.get('grades') or [] if row.get('grade') == 12)
                 accuracy_review = read_json(HOMS_GRADE12_ACCURACY_REVISION) if HOMS_GRADE12_ACCURACY_REVISION.is_file() else {}
                 grade12_dir = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/grades/grade-12-business_studies'
-                if (mapping_evidence.get('schema') != 'dio.homs.grade12_business_studies_caps_mapping_correction.v1'
+                if (mapping_evidence.get('schema') != 'dio.homs.grade12_business_studies_caps_mapping_correction.v2'
                         or mapping_evidence.get('source_pdf_sha256') != grade12.get('caps_source_sha256')
-                        or mapping_evidence.get('question_prompts_and_memo_marks_changed') is not False
+                        or mapping_evidence.get('question_prompts_and_memo_marks_changed') is not True
+                        or mapping_evidence.get('current_assessment_sha256') != digest_file(grade12_dir / 'HOMS_GRADE_ASSESSMENT.json')
+                        or mapping_evidence.get('current_exam_sha256') != digest_file(grade12_dir / 'GRADE_EXAM.docx')
+                        or mapping_evidence.get('current_memo_sha256') != digest_file(grade12_dir / 'GRADE_MEMO.docx')
                         or mapping_evidence.get('classroom_release_authorized') is not False
                         or len(mapping_evidence.get('new_question_mappings') or []) != 5
                         or len(grade12.get('question_mappings') or []) != 5
@@ -2803,8 +2810,8 @@ def build_qualification() -> dict:
                     if mapping.get('question_id') == '1.1':
                         if (mapping.get('caps_topic') != 'Grade 12 Term 1: Macro environment — impact of recent legislation on business; Consumer Protection Act'
                                 or [page.get('physical_pdf_page') for page in mapping.get('caps_pages') or []] != [38]
-                                or mapping.get('prompt') != '1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. Using the ingredient information in the case, explain how this law could affect Koru\'s label decisions, state one check the owners should make before printing, and explain one possible effect of a misleading description. [8]'):
-                            raise ValueError('Grade 12 question 1.1 does not match the reviewed grade-specific legislation map')
+                                or mapping.get('prompt') != '1.1 The Consumer Protection Act is part of the Grade 12 CAPS topic on the impact of recent legislation. Using the stated recipe and draft label, explain how the Act\'s trade-description rule applies, identify one check to complete before printing, and explain one possible effect of a misleading description. [8]'):
+                            raise ValueError('Grade 12 question 1.1 does not match the source-grounded recipe/label application')
                     elif not evidence_mapping or evidence_mapping.get('caps_pages') != mapping.get('caps_pages'):
                         raise ValueError('Grade 12 CAPS question map differs from its correction evidence')
                     for citation in mapping.get('caps_pages') or []:
@@ -2816,8 +2823,8 @@ def build_qualification() -> dict:
                         if hashlib.sha256(page_text.encode('utf-8')).hexdigest() != citation.get('page_text_sha256'):
                             raise ValueError('Grade 12 CAPS page text hash does not match the cited physical PDF page')
                 product_specific_refs.extend([register(HOMS_GRADE12_CAPS_MAPPING_EVIDENCE), register(HOMS_GRADE12_ACCURACY_REVISION)])
-                changes.append('A source audit found the original Grade 12 Business Studies Q1.1 mapped prior-year environmental categories. It now applies the Grade 12 macro-environment legislation topic to the Consumer Protection Act and Koru’s label, with the current official CAPS page 38 hash-bound. The 50-mark paper is explicitly a focused assessment rather than a full Grade 12 examination; its memo was revised to use positive, observable marking points. The subject educator must still review the draft.')
-                limits.append('This corrects topic-level source traceability only. Full CAPS coverage, term fit, item validity and educator approval remain open.')
+                changes.append('A source audit found Grade 12 Business Studies Q1.1 lacked the recipe/label evidence its application required. The revised stimulus now supplies an explicit fictional discrepancy; the question applies the Grade 12 macro-environment legislation topic and the memo awards marks for those facts while requiring verification before a legal conclusion. The official CAPS page 38 and assessment, exam and memo bytes are hash-bound. The 50-mark paper remains explicitly focused rather than a full Grade 12 examination; subject educator review is still required.')
+                limits.append('This improves case answerability and source traceability; it does not establish full CAPS coverage, term fit, legal advice, item validity, educator approval or classroom readiness.')
             if HOMS_GRADE_EXAM_INDEX.is_file():
                 product_specific_refs.append(register(HOMS_GRADE_EXAM_INDEX))
             grade2_correction = ROOT / 'deliverables/homs_random_grade_exam_set_20261101/GRADE02_CONTENT_CORRECTION_20261102.json'
@@ -3541,6 +3548,60 @@ def build_qualification() -> dict:
                 raise ValueError('Evidex attached-file review lost its original-file or held-review boundary')
             product_specific_refs.extend([register(evidence_path), register(manifest_path), register(execution_path),
                                           register(ROOT / 'scripts/run_evidex_attached_source_demo.py')])
+        if name == 'Evidex EvidenceOps' and EVIDEX_WORKSHOP_RECONCILIATION_DEMO.is_dir():
+            workshop_evidence_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / 'EVIDEX_WORKSHOP_RECONCILIATION_EVIDENCE.json'
+            workshop_review_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / 'CUSTOMER_EVIDENCE_REVIEW.json'
+            workshop_package_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / 'CUSTOMER_PACKAGE_RECEIPT.json'
+            workshop_execution_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / 'CUSTOMER_EXECUTION_RECEIPT.json'
+            workshop_evidence, workshop_review = map(read_json, (workshop_evidence_path, workshop_review_path))
+            workshop_package = read_json(workshop_package_path)
+            workshop_execution = read_json(workshop_execution_path)
+            if (workshop_evidence.get('schema') != 'dio.evidex.workshop_reconciliation_execution.v1'
+                    or workshop_evidence.get('product') != 'Evidex EvidenceOps'
+                    or workshop_evidence.get('reported_claim') != 14
+                    or workshop_evidence.get('attendance_sheets_report') != 12
+                    or workshop_evidence.get('email_only_additional_mention') != 2
+                    or workshop_evidence.get('numeric_bridge') != 'NUMERICALLY_BRIDGES_REPORTED_GAP_UNVERIFIED'
+                    or workshop_evidence.get('source_record_count') != 6
+                    or workshop_evidence.get('source_files_hash_verified') is not True
+                    or workshop_evidence.get('customer_artifacts_hash_verified') is not True
+                    or workshop_evidence.get('support_adjudicated') is not False
+                    or workshop_evidence.get('delivery_verified') is not False
+                    or workshop_evidence.get('human_review_required') is not True
+                    or workshop_evidence.get('release_authorized') is not False
+                    or workshop_evidence.get('external_effects') is not False
+                    or workshop_evidence.get('raw_reported_number_subtraction') != -2
+                    or workshop_evidence.get('scope_comparable_difference') is not None
+                    or workshop_evidence.get('customer_package_sha256') != workshop_package.get('customer_packet_sha256')
+                    or workshop_execution.get('human_review_required') is not True
+                    or workshop_package.get('professional_approval') != 'NOT_GRANTED'):
+                raise ValueError('Evidex workshop reconciliation evidence did not preserve source hashes, unverified arithmetic, and review holds')
+            verified_artifacts = workshop_evidence.get('verified_customer_artifacts') or []
+            if len(verified_artifacts) != workshop_evidence.get('customer_artifact_count'):
+                raise ValueError('Evidex workshop reconciliation customer artifact inventory is incomplete')
+            for verified_artifact in verified_artifacts:
+                artifact_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / str(verified_artifact.get('path') or '')
+                if (not artifact_path.is_file()
+                        or artifact_path.stat().st_size != int(verified_artifact.get('bytes') or -1)
+                        or hashlib.sha256(artifact_path.read_bytes()).hexdigest() != verified_artifact.get('sha256')):
+                    raise ValueError(f'Evidex workshop reconciliation artifact changed: {verified_artifact.get("path")}')
+            source_manifest_path = EVIDEX_WORKSHOP_RECONCILIATION_DEMO / 'EVIDEX_SOURCE_FILE_MANIFEST.json'
+            source_manifest = read_json(source_manifest_path)
+            if source_manifest.get('file_count') != 6 or source_manifest.get('source_authenticity_verified') is not False:
+                raise ValueError('Evidex workshop source manifest lost its six-file, unverified-origin boundary')
+            for source_record in source_manifest.get('files') or []:
+                source_path = (EVIDEX_WORKSHOP_RECONCILIATION_DEMO / str(source_record.get('path') or '')).resolve()
+                if (EVIDEX_WORKSHOP_RECONCILIATION_DEMO.resolve() not in source_path.parents
+                        or not source_path.is_file()
+                        or source_path.stat().st_size != int(source_record.get('bytes') or -1)
+                        or hashlib.sha256(source_path.read_bytes()).hexdigest() != source_record.get('sha256')):
+                    raise ValueError(f'Evidex workshop source file changed: {source_record.get("path")}')
+            for path in sorted(EVIDEX_WORKSHOP_RECONCILIATION_DEMO.rglob('*')):
+                if path.is_file():
+                    product_specific_refs.append(register(path))
+            product_specific_refs.append(register(ROOT / 'scripts/run_evidex_workshop_reconciliation_demo.py'))
+            changes.append('The current six-record workshop reconciliation demo checks 14 claimed events against a 12-event attendance report and a secondary email mentioning two more. It shows raw number subtraction (-2) separately from the unset scope-comparable difference, labels 12 + 2 = 14 an unverified numeric bridge, requests the dated underlying records, and includes a locally generated SVG and rendered customer deliverables.')
+            limits.append('This is a synthetic extraction and reconciliation fixture. A numeric match does not establish occurrence, distinctness, period/population comparability or delivery; the source documents and professional conclusion remain unverified.')
             for item in manifest.get('files') or []:
                 raw_path = EVIDEX_ATTACHED_SOURCE_DEMO / item['path']
                 if hashlib.sha256(raw_path.read_bytes()).hexdigest() != item.get('sha256'):
@@ -3683,7 +3744,7 @@ def build_qualification() -> dict:
             source_sha = hashlib.sha256(source_path.read_bytes()).hexdigest() if source_path.is_file() else None
             packet_hash = hashlib.sha256(FUNDING_FINDER_SERVICESETA_PACKET.read_bytes()).hexdigest()
             if (evidence.get('schema') != 'dio.fundingfinder.services_seta_customer_route_evidence.v1'
-                    or evidence.get('as_of') != '2026-11-04'
+                    or evidence.get('as_of') != '2026-11-05'
                     or evidence.get('packet_sha256') != packet_hash
                     or evidence.get('customer_is_synthetic') is not True
                     or evidence.get('product_qualification') != 'UNPROVED'
@@ -3693,7 +3754,7 @@ def build_qualification() -> dict:
                     or execution.get('release_authorized') is not False
                     or execution.get('external_effects') is not False
                     or execution.get('commercial_validation') != 'UNPROVED'
-                    or receipt.get('as_of') != '2026-11-04'
+                    or receipt.get('as_of') != '2026-11-05'
                     or receipt.get('processing', {}).get('public_fetch_enabled') is not True
                     or receipt.get('release', {}).get('eligibility_certified') is not False
                     or receipt.get('release', {}).get('award_guaranteed') is not False
@@ -3707,11 +3768,15 @@ def build_qualification() -> dict:
                     or shortlist[0].get('official_url') != 'https://serviceseta.org.za/discretionary-grant-funding-window-2026-27-now-open/'
                     or len(shortlist[0].get('criteria') or []) != 6
                     or any(row.get('state') != 'unknown' for row in shortlist[0].get('criteria') or [])
-                    or len(shortlist[0].get('required_documents') or []) != 5
-                    or evidence.get('required_document_count') != 5
+                    or len(shortlist[0].get('required_documents') or []) != 3
+                    or evidence.get('required_document_count') != 3
                     or evidence.get('supporting_source_count') != 4
                     or evidence.get('application_system_status_quote_bound') is not True
-                    or not any(row.get('name') == 'application system for this window is currently unavailable' and row.get('source_supported') is True for row in shortlist[0].get('required_documents') or [])
+                    or (shortlist[0].get('application_availability') or {}).get('state') != 'unavailable'
+                    or (shortlist[0].get('application_availability') or {}).get('source_supported') is not True
+                    or (shortlist[0].get('application_availability') or {}).get('source_id') != 'DG03-UPDATE'
+                    or not any(row.get('kind') == 'monitor_application_availability' for row in shortlist[0].get('next_actions') or [])
+                    or any('application system' in str(row.get('name') or '').lower() for row in shortlist[0].get('required_documents') or [])
                     or not any(row.get('source_id') == 'DG03-UPDATE' and row.get('url') == 'https://serviceseta.org.za/update-on-the-2026-27-funding-windows/' for row in evidence.get('supporting_sources') or [])
                     or evidence.get('criterion_states') != {row.get('criterion_id'): 'unknown' for row in shortlist[0].get('criteria') or []}
                     or not source_sha or source_sha != shortlist[0].get('source_sha256')
@@ -3720,10 +3785,10 @@ def build_qualification() -> dict:
                     or evidence.get('application_submitted') is not False
                     or evidence.get('release_authorized') is not False):
                 raise ValueError('FundingFinder Services SETA current-source route failed its source/hash or held-output contract')
-            product_specific_refs.extend([register(evidence_path), register(FUNDING_FINDER_SERVICESETA_PACKET), register(execution_path), register(ROOT / 'scripts/run_fundingfinder_services_seta_candidate_v9.py')])
+            product_specific_refs.extend([register(evidence_path), register(FUNDING_FINDER_SERVICESETA_PACKET), register(execution_path), register(ROOT / 'scripts/run_fundingfinder_services_seta_candidate_v12.py')])
             for artifact_row in execution.get('artifacts') or []:
                 product_specific_refs.append(register(FUNDING_FINDER_SERVICESETA_ROUTE / artifact_row['path'], artifact_row.get('sha256')))
-            changes.append('FundingFinder refreshed the official DG-03 window page and supporting documents on 4 November, captured the current system-unavailable notice, and bound the extended 15 November 2026 deadline to the exact captured quotation. The route keeps all six synthetic applicant checks unresolved and records that submission is currently unavailable; eligibility certification and application submission remain disabled.')
+            changes.append('FundingFinder refreshed the official DG-03 window page and supporting documents on 5 November, captured the current system-unavailable notice, and bound the extended 15 November 2026 deadline to the exact captured quotation. The route keeps all six synthetic applicant checks unresolved and records that submission is currently unavailable; eligibility certification and application submission remain disabled.')
             limits.append('The synthetic profile does not establish eligible applicant role, qualifying learning programme, Annexure A priority alignment, programme count, unemployed learner age composition or submission readiness. The official page says applications cannot currently be submitted; monitor Services SETA for application arrangements and confirm current requirements. This route does not certify eligibility or award likelihood.')
         if name == 'FundingFinder' and FUNDING_FINDER_THREE_WINDOW_DATA.is_file():
             window_map = read_json(FUNDING_FINDER_THREE_WINDOW_DATA)
@@ -5050,6 +5115,20 @@ def build_qualification() -> dict:
             processing = native_receipt.get('processing') or {}
             if processing.get('remote_inference_used') is not False or native_receipt.get('release', {}).get('delivery_released') is not False:
                 raise ValueError('Document Studio Edit customer run did not preserve local-only/held boundaries')
+            quality_gate_path = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'DOCUMENT_STUDIO_EDIT_V6_QUALITY_GATE.json'
+            if not quality_gate_path.is_file():
+                quality_gate_path = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'DOCUMENT_STUDIO_EDIT_V9_QUALITY_GATE.json'
+            if not quality_gate_path.is_file():
+                raise ValueError('Document Studio Edit exact-revision quality gate is missing')
+            edit_quality_gate = read_json(quality_gate_path)
+            if (edit_quality_gate.get('heading_targets_satisfied') is not True
+                    or edit_quality_gate.get('protected_tokens_missing') != []
+                    or edit_quality_gate.get('human_editor_reviewed') is not False
+                    or edit_quality_gate.get('release_authorized') is not False
+                    or (native_receipt.get('processing') or {}).get('customer_exact_revision_override_count') != 2
+                    or (qa.get('customer_exact_revision_overrides') or {}).get('count') != 2):
+                raise ValueError('Document Studio Edit exact revisions are not source-bound or human-review-held')
+            product_specific_refs.extend([register(quality_gate_path), register(DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'CUSTOMER_DOCUMENT_REQUEST.json')])
             for artifact_row in execution.get('artifacts', []):
                 path = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / artifact_row['path']
                 if path.is_file(): register(path, artifact_row.get('sha256'))
@@ -5087,13 +5166,16 @@ def build_qualification() -> dict:
             product_specific_refs.extend([
                 register(DOCUMENT_STUDIO_EDIT_REVIEW_WORKSPACE),
                 register(DOCUMENT_STUDIO_EDIT_REVIEW_WORKSPACE_RECEIPT),
-                register(ROOT / 'scripts/build_document_studio_edit_review_workspace.py'),
+                register(native_receipt_path.parent / 'CUSTOMER-DSE-20261105-V9_DOCUMENT_STUDIO_REVIEW_PACK.zip'),
+                register(ROOT / 'scripts/build_document_studio_edit_review_workspace_v9.py'),
+                register(ROOT / 'scripts/run_document_studio_edit_customer_v9.py'),
+                register(ROOT / 'adapters/document_studio/pipeline.py'),
             ])
             for path in (review_template_path, review_validation_path, cli_validation_path, ROOT / 'scripts/validate_document_studio_edit_review.py', ROOT / 'products/document_studio_edit_review.py'):
                 if path.is_file(): product_specific_refs.append(register(path))
             disposition = 'CURRENT_HELD_EXECUTION_VERIFIED'
             flags = qa.get('provider_flags') or []
-            changes.append(f"A local-only customer edit execution completed on {processing.get('model') or 'the configured local model'} and rendered editable review outputs. Deterministic checks quarantined {len(flags)} provider-flagged paragraphs; a new paragraph-level technical-editor sheet binds exact source and proposed text hashes, and the validator keeps all eight decisions pending until a qualified editor records them. Approval/release remain blocked.")
+            changes.append(f"A local-only customer edit execution completed on {processing.get('model') or 'the configured local model'} and rendered editable review outputs. Deterministic checks quarantined {len(flags)} provider-flagged paragraphs; two customer-requested exact heading revisions were applied only after source-text and SHA-256 binding, and the receipt preserves each model draft separately. The paragraph-level technical-editor sheet binds exact source and proposed text hashes; all eight editor decisions remain pending. Approval/release remain blocked.")
             changes.append('The technical editor handoff now presents each source/draft paragraph beside its provider rationale, supports accept/revise/hold decisions, records reviewer qualification and timezone-aware review time, hashes proposed revisions in-browser, and saves/resumes a draft tied to the source, draft and change-ledger hashes. The customer review ZIP includes the workspace; editing does not update the delivered document or authorize release.')
             limits = ['This controlled short manuscript is synthetic. Automated integrity checks do not establish editorial quality; flagged paragraphs remain source-preserved, all edits require a technical editor, and no output is released.']
         if name == 'DIO AI Assurance' and DIO_AI_ASSURANCE_CONTROLLED_EXECUTION.is_dir():
@@ -5177,6 +5259,92 @@ def build_qualification() -> dict:
             disposition = 'CURRENT_HELD_EXECUTION_VERIFIED'
             changes.append('Campaign Lab now renders an actual four-step source-brief → channel-copy → visual/voice → review-pack diagram in its explainer workflow scene, replacing the previous text-over-brand-only frame. The refreshed 16:9 explainer and 9:16 reel retain ten exact source-bound statements; output hashes pass, publication remains held, spend disabled, and market validation unclaimed.')
             limits = ['This controlled example is synthetic. The diagram describes the campaign production sequence; it does not show authenticated customer software operation or prove the service log, image rights, audience fit or campaign effectiveness. Human brand/content review is required before publication; no spend or external effects are authorized.']
+        if name == 'Campaign Lab' and CAMPAIGN_LAB_MULTI_BRIEF_PROOF.is_dir():
+            evidence_path = CAMPAIGN_LAB_MULTI_BRIEF_PROOF / 'CAMPAIGN_LAB_MULTI_BRIEF_EVIDENCE.json'
+            evidence = read_json(evidence_path)
+            brief_rows = evidence.get('runs') or []
+            if (evidence.get('schema') != 'dio.campaign_lab.multi_brief_production_evidence.v1'
+                    or evidence.get('brief_count') != 3 or len(brief_rows) != 3
+                    or evidence.get('distinct_source_briefs') is not True
+                    or evidence.get('unique_synthetic_case_ids') is not True
+                    or evidence.get('all_briefs_have_two_or_more_rendered_videos') is not True
+                    or evidence.get('publication_authorized') is not False
+                    or evidence.get('spend_authorized') is not False
+                    or evidence.get('customer_acceptance') != 'NOT_RECORDED'):
+                raise ValueError('Campaign Lab multi-brief evidence is incomplete or crossed its held boundary')
+            seen_source_hashes = set()
+            for row in brief_rows:
+                run_path = ROOT / row.get('output_run', '')
+                receipt_path = run_path / 'CAMPAIGN_LAB_CUSTOMER_RECEIPT.json'
+                execution_path = run_path / 'CUSTOMER_EXECUTION_RECEIPT.json'
+                binding_path = run_path / 'CUSTOMER_SOURCE_BINDINGS.json'
+                if not receipt_path.is_file() or not execution_path.is_file() or not binding_path.is_file():
+                    raise ValueError(f"Campaign Lab brief {row.get('key')} is missing customer receipts")
+                receipt = read_json(receipt_path)
+                bindings = read_json(binding_path)
+                source_path = run_path / 'customer_sources/customer_brief.txt'
+                if (digest_file(receipt_path) != row.get('campaign_receipt_sha256')
+                        or digest_file(execution_path) != row.get('execution_receipt_sha256')
+                        or digest_file(binding_path) != row.get('source_bindings_sha256')
+                        or digest_file(source_path) != row.get('source_sha256')
+                        or bindings.get('bound_field_count') != 10
+                        or receipt.get('rendered_video_count', 0) < 2
+                        or receipt.get('publication_authorized') is not False
+                        or receipt.get('spend_authorized') is not False
+                        or receipt.get('market_validation_claimed') is not False
+                        or row.get('review_required') is not True
+                        or row.get('publication_held') is not True
+                        or row.get('spend_disabled') is not True):
+                    raise ValueError(f"Campaign Lab brief {row.get('key')} has stale bindings or release state")
+                seen_source_hashes.add(row['source_sha256'])
+                for campaign_artifact in receipt.get('artifacts') or []:
+                    product_specific_refs.append(register(run_path / campaign_artifact['path'], campaign_artifact.get('sha256')))
+                for path in (receipt_path, execution_path, binding_path, source_path):
+                    product_specific_refs.append(register(path))
+            if len(seen_source_hashes) != 3:
+                raise ValueError('Campaign Lab multi-brief sources are not three distinct briefs')
+            product_specific_refs.extend([register(evidence_path),
+                                          register(ROOT / 'scripts/run_campaign_lab_multi_brief_proof_v1.py'),
+                                          register(ROOT / 'products/customer_campaign_lab.py')])
+            changes.append('Campaign Lab now has three distinct source-bound synthetic briefs across healthcare, repair services and family reading, with two locally rendered video formats per brief. Each output remains held for review; spend, publication and customer acceptance are not claimed.')
+            limits.append('Campaign Lab multi-brief evidence proves repeatable local rendering and exact source bindings only. It does not establish creative quality, market fit, customer acceptance, brand rights or campaign effectiveness.')
+            disposition = 'CURRENT_HELD_EXECUTION_VERIFIED'
+        if name == 'Campaign Lab' and CAMPAIGN_LAB_OPERATOR_REVISION.is_dir():
+            evidence_path = CAMPAIGN_LAB_OPERATOR_REVISION / 'CAMPAIGN_LAB_OPERATOR_REVISION_EVIDENCE.json'
+            evidence = read_json(evidence_path)
+            baseline_path = CAMPAIGN_LAB_MULTI_BRIEF_PROOF / 'repair_cooperative'
+            revision_path = CAMPAIGN_LAB_OPERATOR_REVISION
+            baseline_receipt = baseline_path / 'CAMPAIGN_LAB_CUSTOMER_RECEIPT.json'
+            revision_receipt = revision_path / 'CAMPAIGN_LAB_CUSTOMER_RECEIPT.json'
+            revision_record_path = revision_path / 'CUSTOMER_OPERATOR_REVISION.json'
+            revision_receipt_data = read_json(revision_receipt)
+            revision_record = read_json(revision_record_path)
+            base_bindings = read_json(baseline_path / 'CUSTOMER_SOURCE_BINDINGS.json')
+            revision_bindings = read_json(revision_path / 'CUSTOMER_SOURCE_BINDINGS.json')
+            if (evidence.get('schema') != 'dio.campaign_lab.operator_revision_evidence.v1'
+                    or evidence.get('baseline_receipt_sha256') != digest_file(baseline_receipt)
+                    or evidence.get('revision_receipt_sha256') != digest_file(revision_receipt)
+                    or evidence.get('operator_revision_sha256') != digest_file(revision_record_path)
+                    or evidence.get('source_claims_unchanged') is not True
+                    or evidence.get('source_text_unchanged') is not True
+                    or base_bindings.get('fields') != revision_bindings.get('fields')
+                    or revision_record.get('source_content_changed') is not False
+                    or revision_record.get('claim_rewrite_authorized') is not False
+                    or evidence.get('publication_authorized') is not False
+                    or evidence.get('spend_authorized') is not False
+                    or evidence.get('customer_acceptance') != 'NOT_RECORDED'
+                    or revision_receipt_data.get('operator_revision', {}).get('sha256') != digest_file(revision_record_path)):
+                raise ValueError('Campaign Lab operator revision does not preserve the source claims and held boundary')
+            for campaign_artifact in revision_receipt_data.get('artifacts') or []:
+                product_specific_refs.append(register(revision_path / campaign_artifact['path'], campaign_artifact.get('sha256')))
+            product_specific_refs.extend([register(evidence_path), register(revision_record_path),
+                                          register(revision_receipt), register(revision_path / 'CUSTOMER_EXECUTION_RECEIPT.json'),
+                                          register(revision_path / 'CUSTOMER_SOURCE_BINDINGS.json'),
+                                          register(ROOT / 'scripts/run_campaign_lab_operator_revision_demo.py'),
+                                          register(ROOT / 'products/customer_campaign_lab.py')])
+            changes.append('Campaign Lab demonstrates an operator-selected accent-color revision bound to its baseline receipt. The brief text and all ten bound source fields remain identical; no factual rewriting or release authority is granted.')
+            limits.append('The revision is a synthetic presentation-control example, not a customer-approved design or proof of improved campaign performance.')
+            disposition = 'CURRENT_HELD_EXECUTION_VERIFIED'
         if name == 'Campaign Lab' and CAMPAIGN_LAB_REVIEW_SURFACE.is_dir():
             surface_path = CAMPAIGN_LAB_REVIEW_SURFACE / 'CAMPAIGN_LAB_REVIEW.html'
             surface_manifest_path = CAMPAIGN_LAB_REVIEW_SURFACE / 'CAMPAIGN_LAB_REVIEW_SURFACE_MANIFEST.json'
@@ -6385,6 +6553,25 @@ def build_qualification() -> dict:
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in sorted(native_root.rglob('CLAIM_SOURCE_LEDGER.md')))
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in sorted(native_root.rglob('REVIEWER_COMMENTARY.md')))
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in sorted(native_root.rglob('*SOPHIA_REVIEW_PACK.zip')))
+        if name == 'Sophia Research' and SOPHIA_REFERENCE_BINDING_REVIEW.is_dir():
+            binding_summary_path = SOPHIA_REFERENCE_BINDING_REVIEW / 'REFERENCE_BINDING_VALIDATION.json'
+            binding_audit_path = next(SOPHIA_REFERENCE_BINDING_REVIEW.glob('EXECUTION/*/REFERENCE_AUDIT.json'))
+            binding_receipt_path = binding_audit_path.with_name('SOPHIA_REVIEW_RECEIPT.json')
+            binding_request_path = SOPHIA_REFERENCE_BINDING_REVIEW / 'PROJECTION/SOPHIA_REVIEW_REQUEST.json'
+            binding_summary = read_json(binding_summary_path)
+            binding_audit = read_json(binding_audit_path)
+            binding_receipt = read_json(binding_receipt_path)
+            binding_request = read_json(binding_request_path)
+            if (binding_audit.get('reference_source_binding', {}).get('bound_to_customer_packet') is not True
+                    or binding_audit.get('reference_source_binding', {}).get('sha256') != binding_request.get('references_sha256')
+                    or len(binding_audit.get('reference_entries') or []) != binding_summary.get('reference_entry_count')
+                    or binding_summary.get('reference_audit_status') != 'needs_revision'
+                    or binding_receipt.get('status') != 'needs_human_review'
+                    or binding_receipt.get('delivery_released') is not False):
+                raise ValueError('Sophia separate reference binding failed integrity or review-hold checks')
+            product_specific_refs.extend(register(path) for path in sorted(SOPHIA_REFERENCE_BINDING_REVIEW.rglob('*')) if path.is_file())
+            changes.append('Sophia Research now binds the separately supplied references.txt to the customer packet manifest SHA-256 before citation auditing; the controlled run detects both supplied entries and marks them uncited for review. The local reasoned-review endpoint was unavailable, so this proves source binding and technical audit behavior, not completed research reasoning.')
+            limits.append('The controlled reference-binding run uses synthetic customer notes; two references are detected but remain unverified and uncited. Sophia’s reasoned-review endpoint was unavailable during this run, so reviewer reasoning and scholarly correctness are not established.')
         if name == 'FundingFinder' and FUNDING_FINDER_THREE_WINDOW_DATA.is_file():
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in [
                 FUNDING_FINDER_THREE_WINDOW_RUN / 'FUNDINGFINDER_SERVICESETA_WINDOWS.html',
@@ -6476,13 +6663,13 @@ def build_qualification() -> dict:
                 DOCUMENT_STUDIO_PUBLISH_CUSTOMER_DEMO / 'formatted/publication-14c0fe40557275d3-english.docx',
             ] if path.is_file())
         if name == 'Document Studio Edit' and DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO.is_dir():
-            edit_root = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'document_studio/CUSTOMER-DSE-20261106-V2'
+            edit_root = DOCUMENT_STUDIO_EDIT_CUSTOMER_DEMO / 'document_studio/CUSTOMER-DSE-20261105-V9'
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in [
                 edit_root / 'pdf/REDLINE_REVIEW_COPY.pdf',
                 edit_root / 'pdf/CLEAN_EDITED_COPY.pdf',
                 edit_root / 'TECHNICAL_EDIT_REVIEW_TEMPLATE.csv',
                 DOCUMENT_STUDIO_EDIT_REVIEW_WORKSPACE,
-                edit_root / 'CUSTOMER-DSE-20261106-V2_DOCUMENT_STUDIO_REVIEW_PACK.zip',
+                edit_root / 'CUSTOMER-DSE-20261105-V9_DOCUMENT_STUDIO_REVIEW_PACK.zip',
             ] if path.is_file())
         if name == 'Accessible Publish' and ACCESSIBLE_PUBLISH_CUSTOMER_DEMO.is_dir():
             customer_deliverables.extend(str(path.relative_to(ROOT)) for path in [

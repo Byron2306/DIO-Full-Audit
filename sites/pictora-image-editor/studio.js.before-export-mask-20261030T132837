@@ -1,0 +1,413 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const fields = ['studioMode','studioCheckpoint','studioPrompt','studioNegative','studioWidth','studioHeight','studioSteps','studioCfg','studioSampler','studioScheduler','studioDenoise','studioMaskGrow','studioDifferential','studioSeed','poseStrength','identityStrength','compositionStrength'];
+  const source = $('studioSource'), mask = $('studioMask'), canvas = $('studioPaint'), ctx = canvas.getContext('2d');
+  let painting = false, latestImageUrl = '', latestImageBlob = null, latestObjectUrl = '', modelProfiles = {};
+  let maskZoom = 1;
+
+  function applyMaskZoom() {
+    const img = $('studioSourcePreview');
+    const wrap = document.querySelector('.studio-canvas-wrap');
+
+    if (
+      !img ||
+      !wrap ||
+      !img.naturalWidth ||
+      !img.naturalHeight
+    ) {
+      return;
+    }
+
+    const stage = wrap.parentElement;
+    const availableWidth = Math.max(
+      240,
+      stage.clientWidth - 16
+    );
+
+    const availableHeight = Math.max(
+      240,
+      window.innerHeight * 0.65
+    );
+
+    const fitScale = Math.min(
+      1,
+      availableWidth / img.naturalWidth,
+      availableHeight / img.naturalHeight
+    );
+
+    const scale = fitScale * maskZoom;
+
+    wrap.style.width =
+      `${Math.round(img.naturalWidth * scale)}px`;
+
+    wrap.style.height =
+      `${Math.round(img.naturalHeight * scale)}px`;
+
+    wrap.style.maxWidth = 'none';
+    wrap.style.maxHeight = 'none';
+    wrap.style.flex = 'none';
+
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+
+    stage.style.overflow = 'auto';
+    stage.style.display = 'block';
+
+    const pct = Math.round(maskZoom * 100);
+
+    $('maskZoom').value = maskZoom;
+    $('maskZoomValue').textContent = `${pct}%`;
+  }
+
+  function setMaskZoom(value) {
+    maskZoom = Math.max(
+      0.5,
+      Math.min(5, Number(value))
+    );
+
+    applyMaskZoom();
+  }
+
+  function status(message) { $('studioStatus').textContent = message; }
+  function setMode(preserveDenoise=false) {
+    const mode = $('studioMode').value;
+    $('studioSourceField').hidden = mode === 'generate';
+    $('studioMaskField').hidden = !['inpaint','reshape'].includes(mode);
+    $('studioPaintHelp').hidden = !['inpaint','reshape'].includes(mode);
+    $('studioMaskGrowField').hidden = mode !== 'reshape';
+    $('studioDifferentialField').hidden = mode !== 'reshape';
+    if (!preserveDenoise) {
+      $('studioDenoise').value =
+        mode === 'generate' ? '1' :
+        mode === 'reshape' ? '0.82' :
+        mode === 'inpaint' ? '0.60' :
+        '0.60';
+    }
+    showSource();
+  }
+  async function showSource() {
+    const file = source.files[0];
+    if (!file) { $('studioSourcePreview').removeAttribute('src'); $('studioSourcePreview').hidden = true; $('studioEmpty').hidden = false; return; }
+    const img = $('studioSourcePreview');
+    img.onload = () => {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Preserve the source aspect ratio by default for img2img/inpaint.
+    const maxDim = 1536;
+    let w = img.naturalWidth;
+    let h = img.naturalHeight;
+
+    if (Math.max(w,h) > maxDim) {
+      const scale = maxDim / Math.max(w,h);
+      w *= scale;
+      h *= scale;
+    }
+
+    w = Math.max(256, Math.round(w / 8) * 8);
+    h = Math.max(256, Math.round(h / 8) * 8);
+
+    $('studioWidth').value = w;
+    $('studioHeight').value = h;
+
+      maskZoom = 1;
+
+      requestAnimationFrame(() => applyMaskZoom());
+
+  };
+    img.src = URL.createObjectURL(file); img.hidden = false; $('studioEmpty').hidden = true;
+  }
+  source.addEventListener('change', showSource);
+  $('studioMode').addEventListener('change', () => setMode());
+
+  function applyCheckpointProfile() {
+    const profile = modelProfiles[$('studioCheckpoint').value];
+
+    if (!profile) return;
+
+    const d = profile.defaults || {};
+
+    if (d.width) $('studioWidth').value = d.width;
+    if (d.height) $('studioHeight').value = d.height;
+    if (d.steps) $('studioSteps').value = d.steps;
+    if (d.cfg !== undefined) $('studioCfg').value = d.cfg;
+    if (d.sampler) $('studioSampler').value = d.sampler;
+    if (d.scheduler) $('studioScheduler').value = d.scheduler;
+
+    const mode = $('studioMode').value;
+
+    if (mode === 'generate' && d.denoise_generate !== undefined) {
+      $('studioDenoise').value = d.denoise_generate;
+    } else if (
+      mode === 'image_to_image' &&
+      d.denoise_img2img !== undefined
+    ) {
+      $('studioDenoise').value = d.denoise_img2img;
+    } else if (
+      mode === 'inpaint' &&
+      d.denoise_inpaint !== undefined
+    ) {
+      $('studioDenoise').value = d.denoise_inpaint;
+    }
+
+    const family = profile.family || 'unknown';
+
+    $('studioHealth').dataset.family = family;
+  }
+
+  $('studioCheckpoint').addEventListener(
+    'change',
+    applyCheckpointProfile
+  );
+
+
+  
+  $('maskZoom').addEventListener(
+    'input',
+    e => setMaskZoom(e.target.value)
+  );
+
+  $('zoomInMask').addEventListener(
+    'click',
+    () => setMaskZoom(maskZoom + 0.25)
+  );
+
+  $('zoomOutMask').addEventListener(
+    'click',
+    () => setMaskZoom(maskZoom - 0.25)
+  );
+
+  $('zoomResetMask').addEventListener(
+    'click',
+    () => setMaskZoom(1)
+  );
+
+  $('maskPanMode').addEventListener(
+    'change',
+    () => {
+      const pan = $('maskPanMode').checked;
+
+      canvas.style.pointerEvents =
+        pan ? 'none' : 'auto';
+
+      status(
+        pan
+          ? 'Pan mode enabled. Scroll around the zoomed image.'
+          : 'Mask painting enabled.'
+      );
+    }
+  );
+
+$('clearMask').addEventListener('click', () => ctx.clearRect(0,0,canvas.width,canvas.height));
+  function point(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]; }
+  canvas.addEventListener('pointerdown', e => {
+    if (
+      !['inpaint','reshape'].includes($('studioMode').value)
+      || !source.files[0]
+      || $('maskPanMode').checked
+    ) return;
+    painting = true; canvas.setPointerCapture(e.pointerId); const [x,y]=point(e);
+    ctx.strokeStyle='#fff'; ctx.lineWidth=Number($('maskBrush').value)*canvas.width/canvas.getBoundingClientRect().width;
+    ctx.lineCap='round'; ctx.lineJoin='round'; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+.01,y+.01); ctx.stroke();
+  });
+  canvas.addEventListener('pointermove', e => { if(!painting)return; const [x,y]=point(e); ctx.lineTo(x,y); ctx.stroke(); });
+  canvas.addEventListener('pointerup', () => painting=false);
+  canvas.addEventListener('pointercancel', () => painting=false);
+  function b64(file) { return new Promise((resolve,reject) => { const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result).split(',')[1]); reader.onerror=reject; reader.readAsDataURL(file); }); }
+  function canvasBlob() { return new Promise(resolve => canvas.toBlob(resolve,'image/png')); }
+  async function capabilities() {
+    try {
+      const response = await fetch('/api/studio/capabilities'); const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'ComfyUI unavailable');
+      modelProfiles = Object.fromEntries(
+        (data.model_profiles || []).map(row => [row.name, row])
+      );
+
+      $('studioCheckpoint').replaceChildren(
+        ...(data.model_profiles || []).map(profile => {
+          const option = document.createElement('option');
+
+          option.value = profile.name;
+
+          const label =
+            profile.family === 'krea2' ? 'Krea2' :
+            profile.family === 'sd15_anime' ? 'Anime' :
+            profile.family === 'sd15_realism' ? 'Realism' :
+            'SD1.5';
+
+          option.textContent =
+            `${label} · ${profile.name}` +
+            (profile.compatible ? '' : ' · unavailable');
+
+          option.disabled = !profile.compatible;
+
+          return option;
+        })
+      );
+      const saved = JSON.parse(localStorage.getItem('pictora-studio-controls') || '{}');
+      fields.forEach(id => { if (saved[id] !== undefined && $(id)) $(id).value=saved[id]; });
+      if (!saved.studioCheckpoint) {
+        applyCheckpointProfile();
+      }
+      setMode(true);
+      for (const role of ['pose','identity','composition']) {
+        const enabled=Boolean(data.features[role]?.available);
+        $(role+'Ref').disabled=!enabled;
+        $(role+'State').textContent=enabled?'Ready':'Unavailable in local ComfyUI';
+      }
+      $('studioHealth').textContent=`ComfyUI ready · ${data.checkpoints.length} checkpoints · local only`;
+      $('studioRender').disabled=false;
+    } catch(error) { $('studioHealth').textContent=error.message+' · retrying'; $('studioRender').disabled=true; setTimeout(capabilities,5000); }
+  }
+  async function queue() {
+    try {
+      const response=await fetch('/api/studio/queue',{cache:'no-store'});
+      const state=await response.json();
+      if(!response.ok)throw new Error(state.error||'Queue unavailable');
+      $('studioQueue').textContent=`${state.running} rendering · ${state.pending} queued`;
+    } catch(error) { $('studioQueue').textContent='Render queue unavailable'; }
+  }
+  async function history() {
+    try {
+      const data=await (await fetch('/api/studio/jobs')).json(); const list=$('studioHistory'); list.replaceChildren();
+      for(const job of data.jobs) {
+        const button=document.createElement('button'), image=document.createElement('img'), title=document.createElement('span');
+        image.src=job.image_url; image.loading='lazy'; title.textContent=`${job.settings?.mode || 'render'} · ${job.job_id}`;
+        button.append(image,title);
+        button.addEventListener(
+          'click',
+          async()=> {
+            try {
+              await showResult(
+                job.image_url,
+                job.job_id
+              );
+            } catch(error) {
+              status(error.message);
+            }
+          }
+        );
+        list.append(button);
+      }
+    } catch(error) { status('Could not load saved renders: '+error.message); }
+  }
+  async function sha256Hex(blob) {
+    const bytes = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+
+    return Array.from(new Uint8Array(digest))
+      .map(x => x.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async function showResult(url, jobId, expectedSha = '') {
+    latestImageUrl = url;
+
+    const response = await fetch(
+      url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(),
+      { cache: 'no-store' }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Result fetch failed: HTTP ${response.status}`
+      );
+    }
+
+    const blob = await response.blob();
+    const actualSha = await sha256Hex(blob);
+
+    if (
+      expectedSha &&
+      actualSha.toLowerCase() !== expectedSha.toLowerCase()
+    ) {
+      throw new Error(
+        `RESULT SHA MISMATCH: expected ${expectedSha}, got ${actualSha}`
+      );
+    }
+
+    latestImageBlob = blob;
+
+    if (latestObjectUrl) {
+      URL.revokeObjectURL(latestObjectUrl);
+    }
+
+    latestObjectUrl = URL.createObjectURL(blob);
+
+    $('studioResult').style.display = 'block';
+    $('studioResultImage').src = latestObjectUrl;
+
+    $('studioDownload').href = latestObjectUrl;
+    $('studioDownload').download = `pictora-${jobId}.png`;
+
+    $('studioReceipt').href =
+      `/api/studio/jobs/${jobId}/receipt`;
+
+    $('studioResultNote').textContent =
+      `Job ${jobId} · SHA256 ${actualSha.slice(0,16)}… · byte-exact result`;
+  }
+  $('studioUseResult').addEventListener('click', async()=>{
+    if(!latestImageBlob)return;
+
+    const file=new File(
+      [latestImageBlob],
+      'pictora-result.png',
+      {type:latestImageBlob.type || 'image/png'}
+    );
+
+    const transfer=new DataTransfer();
+    transfer.items.add(file);
+    source.files=transfer.files;
+
+    $('studioMode').value='image_to_image';
+    setMode();
+    showSource();
+
+    window.scrollTo({
+      top:$('studioHead').offsetTop,
+      behavior:'smooth'
+    });
+  });
+  $('studioRender').addEventListener('click', async()=>{
+    if(!$('studioRights').checked){status('Confirm image and reference permissions before rendering.');return;}
+    const mode=$('studioMode').value;
+    if(mode!=='generate'&&!source.files[0]){status('Choose a source image.');return;}
+    if(['inpaint','reshape'].includes(mode)&&!mask.files[0]&&!ctx.getImageData(0,0,canvas.width,canvas.height).data.some(x=>x)){status('Paint the inpaint region or upload a mask.');return;}
+    $('studioRender').disabled=true; status('ComfyUI is rendering locally. This can take several minutes…');
+    try {
+      const settings={mode,checkpoint:$('studioCheckpoint').value,prompt:$('studioPrompt').value,negative_prompt:$('studioNegative').value,
+        width:Number($('studioWidth').value),height:Number($('studioHeight').value),steps:Number($('studioSteps').value),cfg:Number($('studioCfg').value),sampler:$('studioSampler').value,scheduler:$('studioScheduler').value,
+        denoise:Number($('studioDenoise').value),seed:Number($('studioSeed').value),pose_strength:Number($('poseStrength').value),
+        identity_strength:Number($('identityStrength').value),composition_strength:Number($('compositionStrength').value),mask_grow:Number($('studioMaskGrow').value),differential_strength:Number($('studioDifferential').value)};
+      const images={};
+      for(const [role,input] of [['source',source],['pose',$('poseRef')],['identity',$('identityRef')],['composition',$('compositionRef')]]) {
+        if(input.files[0] && (role!=='source'||mode!=='generate')) images[role]={filename:input.files[0].name,base64:await b64(input.files[0])};
+      }
+      if(['inpaint','reshape'].includes(mode)) {
+        const maskFile=mask.files[0] || new File([await canvasBlob()],'painted-mask.png',{type:'image/png'});
+        images.mask={filename:maskFile.name,base64:await b64(maskFile)};
+      }
+      localStorage.setItem('pictora-studio-controls',JSON.stringify(Object.fromEntries(fields.map(id=>[id,$(id).value]))));
+      const response=await fetch('/api/studio/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,images,owner_authorized:true})});
+      const result=await response.json(); if(!response.ok)throw new Error(result.error || 'Render failed');
+      await showResult(
+        result.image_url,
+        result.job_id,
+        result.receipt_sha256
+      );
+
+      status(
+        'Render complete · displayed result verified byte-for-byte.'
+      );
+
+      history();
+    } catch(error) { status(error.message); } finally { $('studioRender').disabled=false; }
+  });
+  capabilities(); history(); queue(); setInterval(queue,10000);
+})();

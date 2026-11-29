@@ -281,29 +281,10 @@ def prepare_review_ready_output(
             "review receipt source SHA-256 mismatch"
         )
 
-    production_payment_verified = (
-        str(
-            (case.get("commercial") or {}).get(
-                "payment_state"
-            )
-            or ""
-        ).strip().lower()
-        in {
-            "verified",
-            "payment_verified",
-            "paid_verified",
-        }
-        or str(case.get("stage") or "").strip().upper()
-        in {
-            "PAYMENT_VERIFIED",
-            "WORK_QUEUED",
-            "PROCESSING",
-            "REVIEW_READY",
-            "RELEASE_APPROVAL",
-            "DELIVERED",
-            "CLOSED",
-        }
+    from .independent_payment_gate import (
+        payment_evidence_valid_for_egress,
     )
+    production_payment_verified = payment_evidence_valid_for_egress(case)
 
     if not controlled_test and not production_payment_verified:
         raise ValueError(

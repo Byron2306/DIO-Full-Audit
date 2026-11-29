@@ -23,13 +23,13 @@ from scripts.build_homs_grade_exam_candidate import normalize_question_prompts
 PACK = ROOT / "deliverables/homs_random_grade_exam_set_20261101"
 RECEIPT = PACK / "GRADE_EXAM_SET_RECEIPT.json"
 ASSIGNMENTS = PACK / "RANDOM_SUBJECT_ASSIGNMENTS.json"
-MODERATION = ROOT / "deliverables/homs_random_grade_exam_set_20261101/moderation_scope_revision_20261104_v26/HOMS_MODERATION_BATCH_RECEIPT.json"
+MODERATION = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_20261105_G12_SOURCEFIX_V1/HOMS_MODERATE_CUSTOMER_GRADE_BATCH_RECEIPT.json"
 OUTPUT = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_RANDOM_GRADE_EXAM_SET_CONTENT_AUDIT_20261102.json"
 INDEX = PACK / "index.html"
 CROSSWALKS = PACK / "learning_crosswalks/HOMS_GRADE_LEARNING_CROSSWALK_BATCH_RECEIPT.json"
 CAPS_ALIGNMENT = PACK / "CAPS_QUESTION_ALIGNMENT_ALL_GRADES_20261101.json"
 PDF_MANIFEST = PACK / "PRINT_READY_PDF_MANIFEST.json"
-CAPS_SOURCE_REVIEW = PACK / "caps_source_excerpt_reviews_20261104_v27"
+CAPS_SOURCE_REVIEW = PACK / "caps_source_excerpt_reviews_20261105_v30"
 SOURCE_BUNDLE = PACK / "HOMS_RANDOM_GRADE_EXAMS_AND_MEMOS_20261101.zip"
 PRINT_BUNDLE = PACK / "HOMS_RANDOM_GRADE_EXAMS_AND_MEMOS_PRINT_READY_20261101.zip"
 SUBJECT_PROFILES = {
@@ -95,8 +95,9 @@ def build_index(rows: list[dict], receipt: dict) -> str:
 <body><main><p><strong>HOMS · CAPS-linked draft assessment set</strong></p><h1>One exam and marking memo for every grade</h1>
 <p class="note">Subjects were assigned reproducibly by the recorded random seed within each CAPS phase. These are original draft assessments with source-hashed CAPS references. Mechanical question/memo checks and HOMS Moderate checks passed. A qualified educator must verify curriculum coverage, questions, answers, fairness and mark allocation before classroom use. No classroom release is authorized.</p>
 <p><a href="RANDOM_SUBJECT_REPRODUCIBILITY_AUDIT_20261102.json">Open the independent seed, subject-pool, no-replacement and CAPS-identity reconstruction audit.</a></p>
-<p><a href="caps_source_excerpt_reviews_20261104_v14/index.html">Open current question-level official CAPS page-text excerpts for educator review (all 12 grades).</a></p>
-<p><a href="../../acceptance_runs/68-product-sellability-20261027/HOMS_RANDOM_GRADE_EXAM_VISUAL_RENDER_AUDIT_20261104.json">Open the print-layout visual audit for all 24 PDFs and 37 rendered pages.</a></p>
+<p><a href="caps_source_excerpt_reviews_20261105_v29/index.html">Open current question-level official CAPS page-text excerpts for educator review (all 12 grades).</a></p>
+<p><a href="media/homs_randomized_candidate_workflow.svg">View the randomized assessment workflow diagram.</a></p>
+<p><a href="visual_review/HOMS_RANDOM_GRADE_EXAM_VISUAL_RENDER_AUDIT_20261105_V18.json">Open the current print-layout visual audit for all 24 PDFs and 33 rendered pages.</a></p>
 <div class="table-wrap"><table><thead><tr><th>Grade</th><th>Randomized subject</th><th>Paper</th><th>Files</th></tr></thead><tbody>{''.join(cards)}</tbody></table></div>
 <footer>Seed {receipt["random_seed"]} · 12 of 12 grade packs verified · 12 of 12 mechanical moderation passes · independent educator moderation remains pending.</footer></main></body></html>'''
 
@@ -209,12 +210,22 @@ def main() -> int:
             moderation_dir = ROOT / moderation_row.get("output", "")
             moderation_execution = moderation_dir / "CUSTOMER_EXECUTION_RECEIPT.json"
             moderation_findings = moderation_dir / "HOMS_MECHANICAL_PREMODERATION_REPORT.json"
+            moderation_execution_data = json.loads(moderation_execution.read_text(encoding="utf-8")) if moderation_execution.is_file() else {}
+            moderation_detail = moderation_execution_data.get("receipt") if isinstance(moderation_execution_data.get("receipt"), dict) else {}
             moderation_pass_and_bound = (
                 moderation_row.get("state") == "PASS"
                 and moderation_execution.is_file()
                 and sha256(moderation_execution) == moderation_row.get("customer_execution_receipt_sha256")
                 and moderation_findings.is_file()
                 and sha256(moderation_findings) == moderation_row.get("moderation_findings_sha256")
+                and moderation_detail.get("mechanical_state") == "PASS"
+                and int(moderation_detail.get("grade", 0)) == grade
+                and int(moderation_detail.get("random_seed", 0)) == int(set_receipt["random_seed"])
+                and moderation_detail.get("source_exam_sha256") == sha256(exam_path)
+                and moderation_detail.get("source_memo_sha256") == sha256(memo_path)
+                and moderation_detail.get("source_assessment_sha256") == sha256(assessment_path)
+                and moderation_detail.get("source_caps_sha256") == receipt["caps_source"]["sha256"]
+                and moderation_detail.get("source_caps_alignment_sha256") == sha256(CAPS_ALIGNMENT)
             )
         checks = {
             "grade_and_subject_match_set_receipt": receipt["grade"] == grade and receipt["subject"] == entry["subject"],
@@ -261,8 +272,9 @@ def main() -> int:
         if not SOURCE_BUNDLE.is_file():
             raise FileNotFoundError(f"Source HOMS grade-set bundle is missing: {SOURCE_BUNDLE}")
         source_additions: dict[str, Path] = {
-            "README.md": PACK / "README.md",
+        "README.md": PACK / "README.md",
             "index.html": INDEX,
+            "media/homs_randomized_candidate_workflow.svg": PACK / "media/homs_randomized_candidate_workflow.svg",
             "RANDOM_SUBJECT_ASSIGNMENTS.json": ASSIGNMENTS,
             "RANDOM_SUBJECT_REPRODUCIBILITY_AUDIT_20261102.json": PACK / "RANDOM_SUBJECT_REPRODUCIBILITY_AUDIT_20261102.json",
             "GRADE_EXAM_SET_RECEIPT.json": RECEIPT,
@@ -274,6 +286,8 @@ def main() -> int:
         }
         for filename in (
             "GRADE02_CONTENT_CORRECTION_20261102.json",
+            "GRADE02_SINGULAR_DETERMINER_MEMO_CORRECTION_20261105.json",
+            "GRADE07_PROMPT_MEMO_ALIGNMENT_CORRECTION_20261105.json",
             "GRADE03_CONTENT_CORRECTION_20261102.json",
             "GRADE04_CONTENT_CORRECTION_20261102.json",
             "GRADE04_FRACTION_MEMO_CORRECTION_20261102.json",
@@ -282,6 +296,9 @@ def main() -> int:
             "GRADE06_PROMPT_RUBRIC_ALIGNMENT_CORRECTION_20261104.json",
             "GRADE05_CONTENT_CORRECTION_20261102.json",
             "GRADE07_CONTENT_CORRECTION_20261102.json",
+            "GRADE07_Q14_MEMO_SPECIFICITY_CORRECTION_20261104.json",
+            "INDEPENDENT_NUMERICAL_RECHECK_20261104.json",
+            "build_homs_randomized_numeric_recheck.py",
             "GRADE05_CAPS_SCOPE_REFRESH_EVIDENCE_20261101.json",
             "GRADE07_CAPS_SCOPE_REFRESH_EVIDENCE_20261101.json",
             "GRADE10_CONTENT_CORRECTION_20261102.json",
@@ -293,6 +310,15 @@ def main() -> int:
             artifact = PACK / filename
             if artifact.is_file():
                 source_additions[filename] = artifact
+        visual_audit = PACK / "visual_review/HOMS_RANDOM_GRADE_EXAM_VISUAL_RENDER_AUDIT_20261105_V18.json"
+        if visual_audit.is_file():
+            source_additions["visual_review/HOMS_RANDOM_GRADE_EXAM_VISUAL_RENDER_AUDIT_20261105_V18.json"] = visual_audit
+            visual_root = ROOT / "acceptance_runs/68-product-sellability-20261027/HOMS_RANDOM_GRADE_EXAM_VISUAL_REVIEW_20261105_V18"
+            for artifact in visual_root.glob("contact-*.jpg"):
+                source_additions[f"visual_review/{artifact.name}"] = artifact
+        numeric_script = ROOT / "scripts/build_homs_randomized_numeric_recheck.py"
+        if numeric_script.is_file():
+            source_additions["verification/build_homs_randomized_numeric_recheck.py"] = numeric_script
         if (CAPS_SOURCE_REVIEW / "CAPS_SOURCE_EXCERPT_REVIEW_MANIFEST.json").is_file():
             for artifact in CAPS_SOURCE_REVIEW.rglob("*"):
                 if artifact.is_file():
@@ -328,6 +354,7 @@ def main() -> int:
         additions: dict[str, Path] = {
             "README.md": PACK / "README.md",
             "index.html": INDEX,
+            "media/homs_randomized_candidate_workflow.svg": PACK / "media/homs_randomized_candidate_workflow.svg",
             "PRINT_READY_PDF_MANIFEST.json": PDF_MANIFEST,
         }
         for item in pdf_manifest["grades"]:

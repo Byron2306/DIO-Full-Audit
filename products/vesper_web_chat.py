@@ -112,12 +112,18 @@ def _process_web_turn(session: dict[str, Any], payload: dict[str, Any], *,
         raise VesperWebChatError("canonical identity changed; manual reconciliation required")
 
     quarantined = []
+    clamav_by_sha256: dict[str, dict[str, Any]] = {}
     for row in (quarantine_manifest or {}).get("attachments", []):
         blob = Path(row["quarantine_path"]).resolve()
         if quarantine_root.resolve() not in blob.parents or not blob.is_file():
             raise VesperWebChatError("web attachment escaped its quarantine")
         if _sha(blob) != row["sha256"] or blob.stat().st_size != row["bytes"]:
             raise VesperWebChatError("web attachment custody changed")
+        digest = str(row["sha256"])
+        if digest not in clamav_by_sha256:
+            from presence_core.clamav_docker_scanner import scan_bytes_with_seraph_clamav
+
+            clamav_by_sha256[digest] = scan_bytes_with_seraph_clamav(blob.read_bytes())
         aid = "ATT-WEB-" + hashlib.sha256((expected_id + "\0" + row["source_ref"]).encode()).hexdigest()[:20].upper()
         record = {
             "schema": "dio.presence_attachment.v2", "attachment_id": aid,
@@ -128,10 +134,51 @@ def _process_web_turn(session: dict[str, Any], payload: dict[str, Any], *,
             "sha256": row["sha256"], "blob_path": str(blob),
             "source_ref": row["source_ref"], "web_attachment_id": row["attachment_id"],
             "created_at": utc_now(),
+            "clamav_scan": dict(clamav_by_sha256[digest]),
             "authority": {"automatic_processing": False, "operator_review_required": True},
         }
         _write_json(presence_root / "quarantine" / aid / "ATTACHMENT.json", record)
         quarantined.append(record)
+
+    # An accepted Document Studio batch belongs to the accepted order. Sending
+    # the full batch through generic discovery would create a successor case
+    # when source hashes differ from the sample and strand the order lineage.
+    from presence_core.customer_cases import load_case as load_bound_case
+    accepted_case_id = str(session.get("canonical_case_id") or "")
+    accepted_case = load_bound_case(presence_root, accepted_case_id) if accepted_case_id else None
+    accepted_order = (accepted_case or {}).get("final_order") or {}
+    if accepted_order.get("accepted_quote_id") and isinstance(accepted_order.get("batch_intake"), dict):
+        from presence_core.customer_batch_intake import paypal_invoice_readiness
+        if quarantined:
+            from presence_core.customer_batch_intake import record_accepted_order_batch
+            recorded = record_accepted_order_batch(presence_root, accepted_case_id, quarantined, conversation_id=expected_id)
+            accepted_case = recorded["case"]
+            accepted_order = accepted_case.get("final_order") or {}
+        batch = accepted_order.get("batch_intake") or {}
+        commercial = (accepted_case or {}).get("commercial") or {}
+        count = len(batch.get("source_attachment_ids") or [])
+        expected = int(batch.get("expected_document_count") or 0)
+        page_cap = int(batch.get("page_cap") or 0)
+        quote = ((commercial.get("quote_result") or {}).get("quote") or {})
+        paypal = paypal_invoice_readiness(accepted_case)
+        answer = (
+            f"Your accepted {accepted_case.get('product_id')} order {accepted_order.get('order_id')} covers "
+            f"{expected} DOCX reports with a maximum of {page_cap} pages under quote {quote.get('quote_id')}. "
+            f"I have {count} of {expected} batch documents recorded. "
+            + ("Please upload the remaining reports in this chat. " if count < expected else (f"The full batch passed operator custody review at {batch.get('verified_page_count')} pages; settlement and processing are still separate gates. " if batch.get("custody_review_approved") else "The full batch is held for operator custody and page-count review. "))
+            + "Every uploaded source remains quarantined; a sample feasibility review is not malware clearance. "
+            + (f"DIO invoice {commercial.get('invoice_id')} is recorded. " if commercial.get("invoice_id") else "Invoice issue remains a separate gate. ")
+            + ("PayPal invoice remains held pending a separately approved currency conversion and customer acceptance. " if paypal["state"] == "HELD_UNSUPPORTED_QUOTE_CURRENCY" else "")
+            + "Processing requires verified payment and separate authority; delivery requires release approval. "
+            + "Changes to scope or price require operator review and a new customer-accepted quote."
+        )
+        return {
+            "conversation_id": expected_id,
+            "reply": {"text": answer, "voice_eligible": False},
+            "decision": {"intent": "accepted_order_batch_progress", "product": accepted_case.get("product_id"), "source": "canonical_accepted_order"},
+            "web_case": {"case_id": accepted_case_id, "stage": accepted_case.get("stage"), "product_id": accepted_case.get("product_id")},
+            "authority": {"executed_external_action": False, "fulfilment_released": False, "attachment_processed": False},
+        }, dict(session.get("route") or {"state": "RESOLVED", "incarnation": accepted_case.get("product_id")})
 
     hint = str(payload.get("incarnation_hint") or session.get("incarnation_hint") or "").strip() or None
     # A repeated initial site hint must not pin every subsequent customer turn.
@@ -472,6 +519,15 @@ def post_message(
         body = _canonical({'payload': payload, 'voice_source': trusted_voice_context})
     with _session_lock(state_root, conversation_id):
         session = load_session(conversation_id, state_root=state_root)
+        if attachments and session.get("canonical_case_id"):
+            from presence_core.customer_cases import load_case as load_bound_case
+            bound = load_bound_case(_presence_root(state_root), str(session["canonical_case_id"]))
+            batch = ((bound or {}).get("final_order") or {}).get("batch_intake") or {}
+            if batch.get("expected_document_count"):
+                if (bound or {}).get("stage") in {"WORK_QUEUED", "PROCESSING", "REVIEW_READY", "RELEASE_APPROVAL", "DELIVERED", "CLOSED"}:
+                    raise VesperWebChatValidationError("accepted batch intake is closed after processing starts")
+                if len(batch.get("source_attachment_ids") or []) + len(attachments) > int(batch["expected_document_count"]):
+                    raise VesperWebChatValidationError("batch upload exceeds the accepted document cap")
         if len(session.get("messages", [])) > 1 and not session.get("canonical_conversation_id"):
             raise VesperWebChatError("legacy web session requires canonical history reconciliation")
         ledger = LocalIngressLedger(_session_path(state_root, conversation_id).parent / "INGRESS.sqlite")
@@ -583,6 +639,61 @@ def _post_message(
     if not answer:
         raise VesperWebChatError("canonical Presence returned no reply")
 
+    # Presentation gate: after canonical governance, before text/audio.
+    # Never grant authority or alter the underlying case decision.
+    from presence_core.vesper_granite_conversation import present
+    from presence_core.vesper_response_integrity import evaluate_reply
+
+    presentation = present(
+        customer_text=text,
+        canonical_reply=answer,
+        case_id=str(case.get("case_id") or ""),
+        use_granite=False,  # Live inference must not block session locks.
+    )
+
+    answer = str(presentation["text"])
+
+    # Product-intake presentation only.
+    # Use existing canonical case/profile facts, never model authority.
+    # Do not alter canonical Presence decisions or commercial state.
+    import re as _intake_re
+    _intake_question = bool(_intake_re.search(
+        r"\b(?:what do you need|what information|what details|nonprofit|non-profit|npo|ngo)\b",
+        text, _intake_re.I,
+    ))
+    if _intake_question and not attachment_ids and case.get("case_id"):
+        from presence_core.customer_cases import load_case as _load_intake_case
+        from presence_core.engine import (
+            _case_intake_reply,
+            compile_product_journey_binding,
+        )
+
+        _bound_case = _load_intake_case(
+            _presence_root(state_root), str(case["case_id"])
+        )
+        _product = str((_bound_case or {}).get("product_id") or "")
+        if _product:
+            _profile = compile_product_journey_binding(
+                ROOT, _product
+            )["intake_profile"]
+            answer = _case_intake_reply(
+                _product,
+                _profile,
+                _bound_case,
+                buyer_context_refined=bool(_intake_re.search(
+                    r"\b(?:nonprofit|non-profit|npo|ngo)\b",
+                    text, _intake_re.I,
+                )),
+            )
+
+    checked = evaluate_reply(
+        customer_message="",  # Intent already resolved by presentation.
+        candidate_reply=answer,
+        case_id=str(case.get("case_id") or ""),
+        verified_custody=False,  # No native custody proof supplied here.
+    )
+    answer = checked.customer_text
+
     assistant_number = len(session["messages"]) + 1
     assistant_message = {"message_id": f"MSG-{assistant_number:04d}", "role": "vesper", "text": answer, "created_at": now, "attachment_ids": []}
     reply = presence.get("reply") or {}
@@ -659,6 +770,378 @@ def customer_journey(conversation_id: str, *, state_root: Path = DEFAULT_STATE_R
             "authority_created": False, "external_effects": False}
 
 
+def append_operator_quote_message(
+    case_id: str,
+    quote: dict[str, Any],
+    *,
+    state_root: Path = DEFAULT_STATE_ROOT,
+) -> dict[str, Any]:
+    """Present an operator-issued quote in its existing Vesper conversation, idempotently."""
+    state_root = Path(state_root)
+    quote_id = str((quote or {}).get("quote_id") or "").strip()
+    if not quote_id or (quote or {}).get("presentation_authority") is not True:
+        raise VesperWebChatValidationError("a customer-presentable issued quote is required")
+    presence_root = _presence_root(state_root)
+    if state_root.name == "web_chat" and state_root.parent.name == "vesper":
+        sessions_root = state_root
+    else:
+        sessions_root = state_root / "vesper" / "web_chat"
+    paths = sorted(sessions_root.glob("VWC-*/SESSION.json"))
+    targets = []
+    for path in paths:
+        try:
+            current = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if current.get("schema") == SESSION_SCHEMA and str(current.get("canonical_case_id") or "") == str(case_id):
+            targets.append(str(current.get("conversation_id") or path.parent.name))
+    if not targets:
+        return {"case_id": str(case_id), "quote_id": quote_id, "state": "NO_BOUND_WEBCHAT_SESSION", "message_appended": False, "authority_created": False, "external_effects": False}
+
+    lines = [
+        f"Your written quotation {quote_id} is ready for review.",
+        f"Scope: {str(quote.get('scope_summary') or 'See the accepted case scope.')}",
+        f"Price: {str(quote.get('currency') or 'ZAR')} {int(quote.get('amount') or 0):,} total.",
+        f"Included: {'; '.join(str(item) for item in quote.get('included_services') or []) or 'as listed in the quotation scope'}.",
+        f"Excluded: {'; '.join(str(item) for item in quote.get('exclusions') or []) or 'no additional exclusions listed'}.",
+        f"Assumptions: {'; '.join(str(item) for item in quote.get('assumptions') or []) or 'none listed'}.",
+        f"Delivery schedule: {str(quote.get('delivery_schedule') or 'to be agreed')}. Valid until: {str(quote.get('valid_until') or 'see quotation terms')}.",
+        f"Payment terms: invoice due within {int(quote['payment_terms_days'])} calendar days after issue." if quote.get("payment_terms_days") else "Payment terms: not set.",
+        f"Exact quote SHA-256: {str(quote.get('quote_truth_sha256') or 'not recorded')}.",
+        f"To accept this exact quotation and submit the final order intake, use the Accept quote {quote_id} control below. No invoice, payment, or production is started by this message.",
+    ]
+    text = "\n".join(lines)
+    receipts = []
+    for conversation_id in targets:
+        with _session_lock(sessions_root, conversation_id):
+            session = load_session(conversation_id, state_root=sessions_root)
+            prior = next((row for row in session.get("messages") or [] if row.get("quote_id") == quote_id and row.get("message_kind") == "operator_quote_issued"), None)
+            if prior:
+                receipts.append({"conversation_id": conversation_id, "message_id": prior.get("message_id"), "state": "ALREADY_PRESENTED"})
+                continue
+            number = len(session.get("messages") or []) + 1
+            message_id = f"MSG-{number:04d}"
+            session.setdefault("messages", []).append({
+                "message_id": message_id,
+                "role": "vesper",
+                "text": text,
+                "created_at": utc_now(),
+                "attachment_ids": [],
+                "message_kind": "operator_quote_issued",
+                "quote_id": quote_id,
+                "customer_visible": True,
+            })
+            session["canonical_case_stage"] = "QUOTE_READY"
+            session["updated_at"] = utc_now()
+            session["session_fingerprint"] = _fingerprint({key: value for key, value in session.items() if key != "session_fingerprint"})
+            _write_json(_session_path(sessions_root, conversation_id), session)
+            receipt = {
+                "schema": MESSAGE_RECEIPT_SCHEMA,
+                "conversation_id": conversation_id,
+                "message_id": message_id,
+                "canonical_case_id": str(case_id),
+                "source_message_id": f"operator_quote:{quote_id}",
+                "journey_action": "PRESENT_OPERATOR_QUOTE",
+                "quote_id": quote_id,
+                "presentation_authority": True,
+                "external_send": "REFUSE",
+                "external_release": "QUOTE_PRESENTED_IN_EXISTING_WEBCHAT",
+                "authority_created": False,
+                "external_effects": True,
+            }
+            # Public-web reply polling resolves message position N through receipt N-1.
+            _write_json(_session_path(sessions_root, conversation_id).parent / f"MESSAGE_RECEIPT_{number - 1:04d}.json", receipt)
+            receipts.append({"conversation_id": conversation_id, "message_id": message_id, "state": "PRESENTED"})
+    return {"case_id": str(case_id), "quote_id": quote_id, "state": "PRESENTED", "messages": receipts, "authority_created": False, "external_effects": True}
+
+
+def append_operator_invoice_message(
+    case_id: str,
+    invoice: dict[str, Any],
+    *,
+    state_root: Path = DEFAULT_STATE_ROOT,
+) -> dict[str, Any]:
+    """Return an issued invoice to every existing web chat bound to its case."""
+    state_root = Path(state_root)
+    if state_root.name == "web_chat" and state_root.parent.name == "vesper":
+        sessions_root = state_root
+    else:
+        sessions_root = state_root / "vesper" / "web_chat"
+    invoice_id = str(invoice.get("invoice_id") or "").strip()
+    if invoice.get("state") != "issued" or not invoice_id:
+        raise VesperWebChatValidationError("only an issued invoice can be returned to chat")
+    targets = []
+    for path in sessions_root.glob("VWC-*/SESSION.json"):
+        try:
+            current = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if str(current.get("canonical_case_id") or "") == str(case_id):
+            targets.append(str(current.get("conversation_id") or path.parent.name))
+    if not targets:
+        return {"case_id": str(case_id), "invoice_id": invoice_id, "state": "NO_BOUND_WEBCHAT_SESSION", "message_appended": False}
+    receipts = []
+    amount = f"{invoice.get('currency') or 'ZAR'} {int(invoice.get('total_minor') or 0) / 100:,.2f}"
+    for conversation_id in targets:
+        with _session_lock(sessions_root, conversation_id):
+            session = load_session(conversation_id, state_root=sessions_root)
+            prior = next((row for row in session.get("messages") or [] if row.get("invoice_id") == invoice_id and row.get("message_kind") == "operator_invoice_issued"), None)
+            if prior:
+                receipts.append({"conversation_id": conversation_id, "message_id": prior.get("message_id"), "state": "ALREADY_PRESENTED"})
+                continue
+            number = len(session.get("messages") or []) + 1
+            message_id = f"MSG-{number:04d}"
+            token = secrets.token_urlsafe(32)
+            invoice_dir = Path(str(invoice.get("document_path") or "")).resolve().parent
+            # Keep one credential per bound conversation. A single token file
+            # silently invalidated links already returned to other chats.
+            token_dir = invoice_dir / "RETURN_TOKENS"
+            token_dir.mkdir(parents=True, exist_ok=True)
+            token_key = hashlib.sha256(conversation_id.encode("utf-8")).hexdigest()
+            token_path = token_dir / f"{token_key}.sha256"
+            temporary = token_path.with_suffix(".tmp")
+            temporary.write_text(hashlib.sha256(token.encode("utf-8")).hexdigest(), encoding="ascii")
+            os.replace(temporary, token_path)
+            invoice_url = f"/api/vesper/chat/invoice?conversation_id={conversation_id}&invoice_id={invoice_id}&token={token}"
+            paypal_boundary = (" This is a DIO invoice; no PayPal invoice or payment request has been sent. PayPal billing in a different currency requires a separately approved conversion and your acceptance." if invoice.get("currency") == "ZAR" else " No PayPal invoice or payment request has been sent.")
+            text = (f"Your invoice {invoice_id} has been issued for {amount}, due {invoice.get('due_date')}. "
+                    f"Open or download the invoice: {invoice_url} Email delivery has not been sent; you can review the invoice here in this chat.{paypal_boundary}")
+            session.setdefault("messages", []).append({
+                "message_id": message_id, "role": "vesper", "text": text,
+                "created_at": utc_now(), "attachment_ids": [],
+                "message_kind": "operator_invoice_issued", "invoice_id": invoice_id,
+                "invoice_url": invoice_url, "customer_visible": True,
+            })
+            session["updated_at"] = utc_now()
+            session["session_fingerprint"] = _fingerprint({key: value for key, value in session.items() if key != "session_fingerprint"})
+            _write_json(_session_path(sessions_root, conversation_id), session)
+            receipt = {
+                "schema": MESSAGE_RECEIPT_SCHEMA, "conversation_id": conversation_id,
+                "message_id": message_id, "canonical_case_id": str(case_id),
+                "source_message_id": f"operator_invoice:{invoice_id}",
+                "journey_action": "PRESENT_ISSUED_INVOICE", "invoice_id": invoice_id,
+                "invoice_issue_state": "issued", "email_sent": False,
+                "authority_created": False, "external_effects": True,
+            }
+            _write_json(_session_path(sessions_root, conversation_id).parent / f"MESSAGE_RECEIPT_{number - 1:04d}.json", receipt)
+            receipts.append({"conversation_id": conversation_id, "message_id": message_id, "state": "PRESENTED"})
+    return {"case_id": str(case_id), "invoice_id": invoice_id, "state": "PRESENTED", "messages": receipts, "message_appended": True, "email_sent": False}
+
+
+def _auto_issue_accepted_quote_invoice(
+    case_id: str,
+    *,
+    session: dict[str, Any],
+    state_root: Path = DEFAULT_STATE_ROOT,
+) -> dict[str, Any]:
+    from presence_core.state import file_lock
+
+    lock_name = hashlib.sha256(str(case_id).encode("utf-8")).hexdigest() + ".lock"
+    lock_path = Path(state_root).parent / "invoice_automation" / lock_name
+    with file_lock(lock_path):
+        return _auto_issue_accepted_quote_invoice_locked(
+            case_id, session=session, state_root=state_root,
+        )
+
+
+def _auto_issue_accepted_quote_invoice_locked(
+    case_id: str,
+    *,
+    session: dict[str, Any],
+    state_root: Path = DEFAULT_STATE_ROOT,
+) -> dict[str, Any]:
+    """Issue and return an invoice after exact customer acceptance, when BUSINESS allows it.
+
+    The invoice authority switch is the standing operator gate. The customer must
+    still accept the exact presented quote, and a billing name must be supplied.
+    This helper never sends email or creates payment/fulfilment authority.
+    """
+    from commerce.invoices import create_invoice, list_invoices, load_invoice
+    from presence_core.customer_batch_intake import accepted_order_invoice_spec
+    from presence_core.customer_cases import load_case as load_customer_case, update_case
+    from scripts.serve_control_deck_ms10 import load_policy
+
+    presence_root = _presence_root(state_root)
+    case = load_customer_case(presence_root, str(case_id))
+    if case is None:
+        raise VesperWebChatError("accepted order case was not found for invoice automation")
+    commercial = dict(case.get("commercial") or {})
+    quote_result = dict(commercial.get("quote_result") or {})
+    quote = dict(quote_result.get("quote") or {})
+    acceptance = dict(commercial.get("customer_acceptance") or {})
+    order = dict(case.get("final_order") or {})
+    if (
+        quote_result.get("decision") != "ALLOW_PRESENTATION"
+        or quote.get("presentation_authority") is not True
+        or not quote.get("quote_id")
+        or acceptance.get("accepted_at") is None
+        or order.get("accepted_quote_id") != quote.get("quote_id")
+    ):
+        return {"state": "awaiting_exact_customer_quote_acceptance", "invoice_id": None}
+    if load_policy().get("invoice_authority") != "issue":
+        return {"state": "operator_invoice_authority_required", "invoice_id": None}
+    try:
+        payment_terms_days = int(quote.get("payment_terms_days"))
+    except (TypeError, ValueError):
+        payment_terms_days = 0
+    if not 1 <= payment_terms_days <= 90:
+        return {"state": "awaiting_operator_payment_terms", "invoice_id": None}
+
+    contact = dict(session.get("contact") or {})
+    supplied = dict(commercial.get("invoice_customer_details") or {})
+    customer_name = str(supplied.get("name") or contact.get("name") or "").strip()
+    customer_email = str(supplied.get("email") or contact.get("email") or case.get("contact_email") or "").strip()
+    customer_organisation = str(supplied.get("organisation") or contact.get("organisation") or "").strip()
+    if not customer_name:
+        if commercial.get("invoice_state") != "awaiting_billing_details":
+            update_case(
+                presence_root,
+                case,
+                patch={"commercial": {"invoice_state": "awaiting_billing_details", "invoice_return_state": "AWAITING_CUSTOMER_BILLING_NAME"}},
+                evidence_ref=f"accepted_quote_invoice_waiting_billing_name:{quote.get('quote_id')}",
+            )
+        return {"state": "awaiting_billing_details", "invoice_id": None}
+
+    invoice = None
+    invoice_id = str(commercial.get("invoice_id") or "").strip()
+    if not invoice_id:
+        # Recover the exact invoice if the process stopped after invoice creation
+        # but before the canonical case link was persisted.
+        prior = next((row for row in list_invoices(ROOT)
+                      if row.get("state") == "issued"
+                      and row.get("lineage", {}).get("case_id") == str(case_id)
+                      and row.get("lineage", {}).get("quote_id") == str(quote.get("quote_id"))), None)
+        if prior:
+            invoice = prior
+            invoice_id = str(prior.get("invoice_id") or "")
+            case = update_case(
+                presence_root,
+                case,
+                patch={"commercial": {
+                    "invoice_id": invoice_id,
+                    "invoice_state": "issued",
+                    "invoice_total_minor": invoice.get("total_minor"),
+                    "invoice_issue_authority": False,
+                }},
+                evidence_ref=f"vesper_auto_invoice_recovered:{invoice_id}",
+            )
+    if invoice_id:
+        if invoice is None:
+            invoice = load_invoice(ROOT, invoice_id)
+        if invoice.get("state") != "issued" or invoice.get("lineage", {}).get("quote_id") != quote.get("quote_id"):
+            raise VesperWebChatError("existing case invoice does not match the accepted quote")
+    else:
+        spec = accepted_order_invoice_spec(case, customer_name=customer_name, customer_email=customer_email, customer_organisation=customer_organisation)
+        invoice = create_invoice(
+            ROOT,
+            spec,
+            issue=True,
+            operator="BUSINESS invoice authority · customer-accepted Vesper order",
+        )
+        case = update_case(
+            presence_root,
+            case,
+            patch={"commercial": {
+                "invoice_id": invoice["invoice_id"],
+                "invoice_state": "issued",
+                "invoice_total_minor": invoice["total_minor"],
+                "invoice_issue_authority": False,
+            }},
+            evidence_ref=f"vesper_auto_invoice:{invoice['invoice_id']}",
+        )
+
+    presentation = append_operator_invoice_message(case_id, invoice, state_root=state_root)
+    if not presentation.get("message_appended"):
+        return {"state": "issued_return_pending", "invoice_id": invoice.get("invoice_id"), "presentation": presentation}
+    update_case(
+        presence_root,
+        case,
+        patch={"commercial": {
+            "invoice_id": invoice["invoice_id"],
+            "invoice_state": "issued",
+            "invoice_total_minor": invoice["total_minor"],
+            "invoice_return_state": "PRESENTED_IN_BOUND_WEBCHAT",
+            "invoice_returned_at": invoice.get("issued_at"),
+            "invoice_issue_authority": False,
+            "payment_state": "awaiting_payment",
+        }},
+        evidence_ref=f"vesper_auto_invoice_return:{invoice['invoice_id']}",
+    )
+    return {"state": "issued_and_returned", "invoice_id": invoice.get("invoice_id"), "presentation": presentation}
+
+
+def reconcile_accepted_quote_invoices(
+    *,
+    state_root: Path = DEFAULT_STATE_ROOT,
+    limit: int = 500,
+) -> dict[str, Any]:
+    """Recover accepted, invoice-ready Vesper orders and return invoices to chat.
+
+    The exact quote acceptance, BUSINESS invoice authority, approved payment
+    terms, and billing name checks remain enforced by the shared invoice path.
+    This reconciler only resumes interrupted eligible work; it never sends email.
+    """
+    from presence_core.customer_cases import list_cases
+
+    state_root = Path(state_root)
+    presence_root = _presence_root(state_root)
+    sessions_by_case: dict[str, dict[str, Any]] = {}
+    session_root = state_root if state_root.name == "web_chat" else state_root / "vesper" / "web_chat"
+    for path in session_root.glob("VWC-*/SESSION.json"):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        case_id = str(row.get("canonical_case_id") or "").strip()
+        if case_id and case_id not in sessions_by_case:
+            sessions_by_case[case_id] = row
+
+    inspected = 0
+    resumed = 0
+    waiting = 0
+    failures = 0
+    for case in list_cases(presence_root, limit=max(1, int(limit))):
+        inspected += 1
+        case_id = str(case.get("case_id") or "").strip()
+        commercial = case.get("commercial") or {}
+        quote = ((commercial.get("quote_result") or {}).get("quote") or {})
+        acceptance = commercial.get("customer_acceptance") or {}
+        order = case.get("final_order") or {}
+        if (
+            not case_id
+            or not acceptance.get("accepted_at")
+            or not quote.get("quote_id")
+            or order.get("accepted_quote_id") != quote.get("quote_id")
+            or commercial.get("invoice_return_state") == "PRESENTED_IN_BOUND_WEBCHAT"
+        ):
+            continue
+        session = sessions_by_case.get(case_id)
+        if not session:
+            waiting += 1
+            continue
+        try:
+            outcome = _auto_issue_accepted_quote_invoice(
+                case_id, session=session, state_root=state_root,
+            )
+        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+            failures += 1
+            print(f"VESPER_INVOICE_RECONCILE case={case_id} state=retryable_error reason={type(exc).__name__}", flush=True)
+            continue
+        if outcome.get("state") == "issued_and_returned":
+            resumed += 1
+        elif outcome.get("state") in {"issued_return_pending", "awaiting_billing_details", "awaiting_operator_payment_terms", "operator_invoice_authority_required"}:
+            waiting += 1
+    return {
+        "schema": "dio.vesper.invoice_reconciliation.v1",
+        "cases_inspected": inspected,
+        "invoices_returned": resumed,
+        "cases_waiting_on_existing_gates": waiting,
+        "retryable_failures": failures,
+        "email_sent": False,
+        "authority_created": False,
+    }
+
+
 def _perform_customer_journey_action_locked(
     conversation_id: str,
     *,
@@ -667,7 +1150,7 @@ def _perform_customer_journey_action_locked(
     payload: dict[str, Any] | None = None,
     state_root: Path = DEFAULT_STATE_ROOT,
 ) -> dict[str, Any]:
-    """Apply a customer-authorized typed journey step; never send, charge, or release."""
+    """Apply a typed customer step and any policy-gated invoice return it triggers."""
     from presence_core.intake_scope_quote import (
         assess_scope, open_intake, prepare_quote, record_intake_inputs,
     )
@@ -683,9 +1166,12 @@ def _perform_customer_journey_action_locked(
     action_ref = str(action_ref or "").strip().upper()
     if not re.fullmatch(r"JACT-[A-F0-9]{24}", action_ref):
         raise VesperWebChatValidationError("current journey action reference is required")
-    if action not in {"OPEN_INTAKE", "RECORD_INTAKE_INPUTS", "ASSESS_SCOPE", "PREPARE_QUOTE", "REQUEST_OPERATOR"}:
+    if action not in {"OPEN_INTAKE", "RECORD_INTAKE_INPUTS", "ASSESS_SCOPE", "PREPARE_QUOTE", "REQUEST_OPERATOR", "ACCEPT_QUOTE", "SUBMIT_BILLING_DETAILS"}:
         raise VesperWebChatValidationError("this customer action is not available through web chat")
-    if action == "RECORD_INTAKE_INPUTS":
+    if action == "ACCEPT_QUOTE":
+        if set(request) != {"quote_id", "quote_truth_sha256"} or not str(request.get("quote_id") or "").strip() or not re.fullmatch(r"[a-f0-9]{64}", str(request.get("quote_truth_sha256") or "")):
+            raise VesperWebChatValidationError("acceptance must identify the exact issued quote and hash")
+    elif action == "RECORD_INTAKE_INPUTS":
         if set(request) != {"inputs"} or not isinstance(request.get("inputs"), dict):
             raise VesperWebChatValidationError("submit only the typed order intake fields")
         inputs = request["inputs"]
@@ -697,6 +1183,15 @@ def _perform_customer_journey_action_locked(
             raise VesperWebChatValidationError("buyer class is invalid")
         if len(str(inputs.get("scope_quantity") or "")) > 12:
             raise VesperWebChatValidationError("scope quantity is too large")
+    elif action == "SUBMIT_BILLING_DETAILS":
+        if set(request) - {"customer_name", "customer_organisation", "customer_email"}:
+            raise VesperWebChatValidationError("submit only the requested invoice billing details")
+        if not str(request.get("customer_name") or "").strip():
+            raise VesperWebChatValidationError("billing name is required to issue the invoice")
+        if len(str(request.get("customer_name") or "")) > 180 or len(str(request.get("customer_organisation") or "")) > 180:
+            raise VesperWebChatValidationError("billing name or organisation exceeds 180 characters")
+        if len(str(request.get("customer_email") or "")) > 254:
+            raise VesperWebChatValidationError("billing email exceeds 254 characters")
     elif request:
         raise VesperWebChatValidationError("this journey action does not accept additional fields")
 
@@ -713,15 +1208,41 @@ def _perform_customer_journey_action_locked(
     if repeated:
         fresh = load_session(conversation_id, state_root=state_root)
         view = build_vesper_journey_view(existing_case)
+        invoice_automation = None
+        answer = "That order step is already recorded. Here is the current order status."
+        if action in {"ACCEPT_QUOTE", "SUBMIT_BILLING_DETAILS"}:
+            invoice_automation = _auto_issue_accepted_quote_invoice(
+                case_id, session=fresh, state_root=state_root,
+            )
+            states = {
+                "issued_and_returned": f"Your invoice {invoice_automation.get('invoice_id')} has been issued and returned in this chat. Email was not sent and payment was not collected.",
+                "issued_return_pending": f"Invoice {invoice_automation.get('invoice_id')} is issued, but its return to this chat needs retry. No email was sent and payment was not collected.",
+                "awaiting_billing_details": "Your accepted order is saved. Add a billing name to issue and return the invoice here.",
+                "operator_invoice_authority_required": "Your accepted order is saved, but invoice issuance is held by the BUSINESS invoice authority setting.",
+                "awaiting_operator_payment_terms": "Your accepted order is saved, but the quotation does not state approved payment terms. An operator must resolve the invoice due date before it can be issued.",
+            }
+            answer = states.get(invoice_automation.get("state"), answer)
+            if invoice_automation.get("state") in {"issued_and_returned", "issued_return_pending"}:
+                fresh = load_session(conversation_id, state_root=state_root)
+                action_message = next((row for row in reversed(fresh.get("messages") or [])
+                                       if row.get("role") == "vesper"
+                                       and row.get("journey_action_ref") == action_ref
+                                       and row.get("journey_payload_sha256") == _fingerprint(request)), None)
+                if action_message:
+                    action_message["text"] = answer
+                    fresh["updated_at"] = utc_now()
+                    fresh["session_fingerprint"] = _fingerprint({k: v for k, v in fresh.items() if k != "session_fingerprint"})
+                    _write_json(_session_path(state_root, conversation_id), fresh)
+            existing_case = load_case(state, case_id) or existing_case
+            view = build_vesper_journey_view(existing_case)
         return {"execution": {"case_id": case_id, "action": action, "decision": {"decision": "ALLOW", "reason": "idempotent_action_replay"},
                                "after": view, "journey_event_id": repeated.get("event_id"), "authority_created": False},
                 "journey": {"state": "ACTIVE", "case_id": case_id, "view": view,
                             "authority_created": False, "external_effects": False},
-                "assistant_message": next((row.get("text") for row in reversed(fresh.get("messages") or [])
-                                            if row.get("role") == "vesper" and row.get("journey_action_ref") == action_ref
-                                            and row.get("journey_payload_sha256") == _fingerprint(request)),
-                                           "That order step is already recorded. Here is the current order status."),
-                "session": _public_session(fresh), "authority_created": False, "external_effects": False}
+                "assistant_message": answer,
+                "session": _public_session(fresh), "invoice_automation": invoice_automation,
+                "authority_created": False,
+                "external_effects": bool(invoice_automation and invoice_automation.get("state") == "issued_and_returned")}
 
     def _open(*, state_root: Path, case: dict[str, Any], payload: dict[str, Any]):
         return open_intake(ROOT, state_root, case_id)
@@ -731,6 +1252,41 @@ def _perform_customer_journey_action_locked(
 
     def _quote(*, state_root: Path, case: dict[str, Any], payload: dict[str, Any]):
         return prepare_quote(ROOT, state_root, case_id)
+
+    def _accept_quote(*, state_root: Path, case: dict[str, Any], payload: dict[str, Any]):
+        from presence_core.intake_scope_quote import record_customer_quote_acceptance
+        return record_customer_quote_acceptance(
+            state_root,
+            case_id,
+            quote_id=str(payload.get("quote_id") or ""),
+            quote_truth_sha256=str(payload.get("quote_truth_sha256") or ""),
+            accepted_via=str(session.get("canonical_conversation_id") or conversation_id),
+        )
+
+    def _submit_billing_details(*, state_root: Path, case: dict[str, Any], payload: dict[str, Any]):
+        from presence_core.customer_cases import load_case as load_customer_case, update_case
+        current = load_customer_case(state_root, case_id)
+        if current is None:
+            raise ValueError("customer case not found")
+        commercial = dict(current.get("commercial") or {})
+        acceptance = dict(commercial.get("customer_acceptance") or {})
+        order = dict(current.get("final_order") or {})
+        quote = (((commercial.get("quote_result") or {}).get("quote")) or {})
+        if not acceptance.get("accepted_at") or order.get("accepted_quote_id") != quote.get("quote_id"):
+            raise ValueError("accept the exact issued quotation before submitting invoice billing details")
+        details = {
+            "name": str(payload.get("customer_name") or "").strip(),
+            "organisation": str(payload.get("customer_organisation") or "").strip(),
+            "email": str(payload.get("customer_email") or "").strip(),
+            "submitted_at": utc_now(),
+            "submitted_via": str(session.get("canonical_conversation_id") or conversation_id),
+        }
+        return update_case(
+            state_root,
+            current,
+            patch={"commercial": {"invoice_customer_details": details}},
+            evidence_ref=f"customer_invoice_billing_details:{case_id}",
+        )
 
     def _operator_followup(*, state_root: Path, case: dict[str, Any], payload: dict[str, Any]):
         from presence_core.customer_cases import update_case
@@ -769,6 +1325,8 @@ def _perform_customer_journey_action_locked(
         "RECORD_INTAKE_INPUTS": _record,
         "ASSESS_SCOPE": _assess,
         "PREPARE_QUOTE": _quote,
+        "ACCEPT_QUOTE": _accept_quote,
+        "SUBMIT_BILLING_DETAILS": _submit_billing_details,
         "REQUEST_OPERATOR": _operator_followup,
     }
     execution = execute_vesper_action(
@@ -810,6 +1368,12 @@ def _perform_customer_journey_action_locked(
             answer = "I’ve placed your request in the operator follow-up queue for invoice and payment next steps. Nothing has been sent or charged; a person must review and approve any external action."
         else:
             answer = "I’ve placed your scope question in the operator review queue. No quote, invoice, payment link, or email has been issued."
+    elif action == "ACCEPT_QUOTE":
+        order = facts.get("order") or {}
+        answer = (f"I’ve recorded your acceptance of quote {request.get('quote_id')} as final order intake {order.get('order_id')}. "
+                  "The accepted scope is linked to this case. If BUSINESS invoice authority is enabled and your billing name is available, I’ll issue and return the invoice here automatically. No email is sent, payment is not collected, and work does not start.")
+    elif action == "SUBMIT_BILLING_DETAILS":
+        answer = "I’ve saved the billing name to this accepted order. I’m checking the invoice authority setting and will return the issued invoice in this chat if it is enabled. No email or payment is sent."
     else:
         quote = facts.get("quote") or {}
         if quote.get("presentation_authority") and quote.get("amount") is not None:
@@ -836,9 +1400,34 @@ def _perform_customer_journey_action_locked(
     }
     receipt["receipt_fingerprint"] = _fingerprint(receipt)
     _write_json(_session_path(state_root, conversation_id).parent / f"MESSAGE_RECEIPT_{message_number - 1:04d}.json", receipt)
+    invoice_automation = None
+    if action in {"ACCEPT_QUOTE", "SUBMIT_BILLING_DETAILS"}:
+        invoice_automation = _auto_issue_accepted_quote_invoice(
+            case_id, session=fresh, state_root=state_root,
+        )
+        if invoice_automation.get("state") == "awaiting_billing_details":
+            answer = "Your exact quote acceptance and final order are recorded. To issue and return your invoice, enter the billing name in the invoice details below. The sample remains quarantined; production has not started."
+        elif invoice_automation.get("state") == "operator_invoice_authority_required":
+            answer = "Your exact quote acceptance and final order are recorded. Invoice issue is currently held by BUSINESS policy, so an operator must enable invoice authority before I can return an invoice."
+        elif invoice_automation.get("state") == "awaiting_operator_payment_terms":
+            answer = "Your exact quote acceptance and final order are recorded. The quotation is missing approved payment terms, so an operator must resolve the invoice due date before issue."
+        elif invoice_automation.get("state") == "issued_and_returned":
+            answer = f"Your exact quote acceptance and final order are recorded. Invoice {invoice_automation.get('invoice_id')} has been issued and returned in this chat. Email was not sent and payment was not collected."
+        elif invoice_automation.get("state") == "issued_return_pending":
+            answer = f"Invoice {invoice_automation.get('invoice_id')} has been issued, but Vesper could not confirm its return to this chat. The business dashboard now has a retry action. No email was sent and payment was not collected."
+        # Keep the visible confirmation in sync with the actual governed outcome.
+        fresh = load_session(conversation_id, state_root=state_root)
+        recorded_message = next((row for row in reversed(fresh.get("messages") or []) if row.get("journey_action_ref") == action_ref), None)
+        if recorded_message:
+            recorded_message["text"] = answer
+            fresh["updated_at"] = utc_now()
+            fresh["session_fingerprint"] = _fingerprint({k: v for k, v in fresh.items() if k != "session_fingerprint"})
+            _write_json(_session_path(state_root, conversation_id), fresh)
+        fresh = load_session(conversation_id, state_root=state_root)
+    invoice_returned = bool(invoice_automation and invoice_automation.get("state") == "issued_and_returned")
     return {"execution": execution, "journey": customer_journey(conversation_id, state_root=state_root),
-            "assistant_message": answer, "session": _public_session(fresh), "authority_created": False,
-            "external_effects": False}
+            "assistant_message": answer, "session": _public_session(fresh), "invoice_automation": invoice_automation, "authority_created": False,
+            "external_effects": invoice_returned}
 
 
 def perform_customer_journey_action(
@@ -977,6 +1566,7 @@ __all__ = [
     "SESSION_SCHEMA",
     "VesperWebChatError",
     "bind_professional_customer_packet",
+    "append_operator_quote_message",
     "canonical_incarnations",
     "create_session",
     "load_session",

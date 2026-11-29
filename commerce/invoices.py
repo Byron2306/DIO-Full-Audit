@@ -8,6 +8,11 @@ import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+from presence_core.config import state_base
+
+
+def _invoice_root(root: Path) -> Path:
+    return state_base(Path(root)) / "invoices"
 
 
 def utc_now() -> str:
@@ -76,7 +81,7 @@ def create_invoice(root: Path, spec: dict[str, Any], *, issue: bool, operator: s
     invoice_id = str(spec.get("invoice_id") or f"INV-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{secrets.token_hex(4).upper()}")
     if not invoice_id.startswith("INV-") or not all(ch.isalnum() or ch == "-" for ch in invoice_id):
         raise ValueError("Invalid invoice id")
-    directory = root / "state" / "invoices" / invoice_id
+    directory = _invoice_root(root) / invoice_id
     if directory.exists():
         raise ValueError("Invoice already exists")
     subtotal_minor = amount_minor * quantity
@@ -122,6 +127,13 @@ def create_invoice(root: Path, spec: dict[str, Any], *, issue: bool, operator: s
             "lead_id": str(spec.get("lead_id") or "").strip() or None,
             "job_id": str(spec.get("job_id") or "").strip() or None,
             "order_id": str(spec.get("order_id") or "").strip() or None,
+            # Optional references connect the billing record to Vesper's
+            # customer case and quote. These are provenance links only; they
+            # do not validate the quote or create payment/release authority.
+            "case_id": str(spec.get("case_id") or "").strip() or None,
+            "quote_id": str(spec.get("quote_id") or "").strip() or None,
+            "quote_truth_sha256": str(spec.get("quote_truth_sha256") or "").strip() or None,
+            "scope_receipt_sha256": str(spec.get("scope_receipt_sha256") or "").strip() or None,
         },
         "notes": str(spec.get("notes") or "").strip(),
         "authority": {
@@ -141,7 +153,7 @@ def create_invoice(root: Path, spec: dict[str, Any], *, issue: bool, operator: s
 def load_invoice(root: Path, invoice_id: str) -> dict[str, Any]:
     if not invoice_id.startswith("INV-") or not all(ch.isalnum() or ch == "-" for ch in invoice_id):
         raise ValueError("Invalid invoice id")
-    path = root / "state" / "invoices" / invoice_id / "INVOICE.json"
+    path = _invoice_root(root) / invoice_id / "INVOICE.json"
     if not path.is_file():
         raise ValueError("Invoice not found")
     return json.loads(path.read_text(encoding="utf-8"))
@@ -160,14 +172,14 @@ def issue_invoice(root: Path, invoice_id: str, *, operator: str) -> dict[str, An
         "issued": True,
         "authority_created": False,
     }
-    directory = root / "state" / "invoices" / invoice_id
+    directory = _invoice_root(root) / invoice_id
     _write_json(directory / "INVOICE.json", invoice)
     (directory / "INVOICE.html").write_text(_invoice_html(invoice), encoding="utf-8")
     return invoice
 
 
 def list_invoices(root: Path) -> list[dict[str, Any]]:
-    invoice_root = root / "state" / "invoices"
+    invoice_root = _invoice_root(root)
     if not invoice_root.exists():
         return []
     rows = []

@@ -1,0 +1,1841 @@
+{
+  "schema": "dio.pictora.character_studio.catalog.v1",
+  "source": "succubus-locked-backup.zip/main.pjs + existing 34 Pictora text recipes",
+  "note": "Perchance text choices are imported as text, not converted into unverified image controls.",
+  "identity": {
+    "canon_pictora": "Adult Lilith, long glossy deep-black hair, crimson glowing irises, paired curved black horns, visibly pointed ears, broad dark bat wings with crimson membranes, one adult fantasy character, coherent anatomy",
+    "legacy_backup": "same fixed 25 year old adult succubus woman, identical character design in every image, mature beautiful adult female demon in her late twenties with mature womanly face, defined jawline, high cheekbones, full lips, pale flawless white skin, very long flowing black hair with red highlights reaching thighs, straight center bangs, glowing bright red eyes, sultry mature confident expression, large curved black ribbed demon horns on sides of head, large long pointed elf ears protruding visibly sideways through her hair, huge black bat wings with glowing red membranes behind back, long thin black demon tail with spade arrow tip curling around legs, naturally curvy average-height body with C-cup breasts, slight hourglass figure, narrow waist, toned medium buttocks, filled-out thighs and arms, proportionate limbs, long sharp red nails, masterpiece, best quality",
+    "legacy_negative": "different woman, second woman, two women, multiple women, crowd of women, different face, different hair color, blonde hair, brown hair, blue eyes, green eyes, short hair, bob cut, missing horns, missing wings, missing tail, no tail, human ears, no elf ears, small ears, round ears, extra horns, broken horns, skinny, slender, lanky, long limbs, elongated torso, gangly, bony, ribs showing, thin body, flat chest, small breasts, narrow hips, huge breasts, gigantic breasts, enormous hips, flabby ass, sagging, deformed, blurry, low quality, bad anatomy, extra limbs, mutated hands, fused fingers, child, loli, young girl, teenager, childlike face, baby face, chibi, youthful teenage face"
+  },
+  "wardrobes": [
+    {
+      "id": "w000",
+      "text": "black lace bra and black lace panties with black lace thigh-high stockings with small red gems, canon outfit"
+    },
+    {
+      "id": "w001",
+      "text": "black lace lingerie, garter belt and stockings"
+    },
+    {
+      "id": "w002",
+      "text": "red and black demon queen dress, cleavage showing"
+    },
+    {
+      "id": "w003",
+      "text": "fully nude, naked, nude body, no clothes, erotic nudity, nipples and pussy visible"
+    },
+    {
+      "id": "w004",
+      "text": "topless, bare breasts, topless with black panties only"
+    },
+    {
+      "id": "w005",
+      "text": "black bondage straps and harnesses on nude body"
+    },
+    {
+      "id": "w006",
+      "text": "sexy black bunny suit with fishnets"
+    },
+    {
+      "id": "w007",
+      "text": "black latex bodysuit, shiny, skin-tight"
+    },
+    {
+      "id": "w008",
+      "text": "white shirt and black skirt, unbuttoned shirt showing lingerie"
+    },
+    {
+      "id": "w009",
+      "text": "black bikini, string bikini"
+    },
+    {
+      "id": "w010",
+      "text": "Santa-style red lingerie"
+    },
+    {
+      "id": "w011",
+      "text": "nurse costume, short sexy version"
+    },
+    {
+      "id": "w012",
+      "text": "black lace thong with matching bra and thigh-high stockings"
+    },
+    {
+      "id": "w013",
+      "text": "red g-string with garter belt and stockings, barely-there"
+    }
+  ],
+  "expressions": [
+    {
+      "id": "e000",
+      "text": "seductive smirk, half-lidded red eyes"
+    },
+    {
+      "id": "e001",
+      "text": "ahegao face, tongue out, eyes rolled up, blushing"
+    },
+    {
+      "id": "e002",
+      "text": "lustful stare directly at viewer, mouth slightly open"
+    },
+    {
+      "id": "e003",
+      "text": "gentle smile, loving eyes"
+    },
+    {
+      "id": "e004",
+      "text": "dominant evil grin, glowing eyes"
+    },
+    {
+      "id": "e005",
+      "text": "moaning, mouth open, eyes closed, blushing heavily"
+    }
+  ],
+  "settings": [
+    {
+      "id": "s000",
+      "text": "dark hell background with swirling red flames and embers, canon background"
+    },
+    {
+      "id": "s001",
+      "text": "gothic castle bedroom, candles, dark stone walls"
+    },
+    {
+      "id": "s002",
+      "text": "luxury modern bedroom, red sheets, dim lighting"
+    },
+    {
+      "id": "s003",
+      "text": "dungeon with chains, dark stone, torches"
+    },
+    {
+      "id": "s004",
+      "text": "hot spring onsen at night, steam, water"
+    },
+    {
+      "id": "s005",
+      "text": "neon-lit nightclub, red lights"
+    },
+    {
+      "id": "s006",
+      "text": "moonlit balcony, night sky"
+    },
+    {
+      "id": "s007",
+      "text": "lava cave, glowing red cracks"
+    },
+    {
+      "id": "s008",
+      "text": "victorian parlor, dark red carpet"
+    },
+    {
+      "id": "s009",
+      "text": "shower room, tiles, steam"
+    }
+  ],
+  "styles": [
+    {
+      "id": "pictora_glossy",
+      "text": "anime style, clean glossy anime, sharp lineart, cel-shaded, polished anime art, vivid red ambient lighting"
+    },
+    {
+      "id": "st000",
+      "text": "anime canon style, highly detailed anime illustration, cel shaded, vibrant colors"
+    },
+    {
+      "id": "st001",
+      "text": "photorealistic studio portrait style, ultra photorealistic photograph shot on full-frame DSLR with 85mm f/1.8 lens, natural real skin with visible pores fine texture and subtle imperfections not airbrushed, realistic subsurface scattering, leathery detailed bat wings and rough ribbed horn texture, soft studio key light with faint red rim light, dark charcoal studio backdrop, shallow depth of field, subtle film grain"
+    },
+    {
+      "id": "st002",
+      "text": "cinematic 3d render dark fantasy style, detailed cgi skin with subsurface scattering, dramatic rim lighting, dark background, octane render"
+    }
+  ],
+  "cameras": [
+    {
+      "id": "neutral",
+      "text": "full-body composition with head and feet visible, natural proportions"
+    },
+    {
+      "id": "straight_rear",
+      "text": "camera centered directly behind the subject, shoulders and hips face away, straight rear camera, full figure in view"
+    },
+    {
+      "id": "rear_lookback",
+      "text": "camera centered behind the subject, subject turns only the head to look back, torso remains facing away"
+    },
+    {
+      "id": "landscape_full",
+      "text": "wide landscape full-body framing, head, hands, knees, feet and margins fully visible"
+    },
+    {
+      "id": "c000",
+      "text": "full body shot, head to feet"
+    },
+    {
+      "id": "c001",
+      "text": "upper body portrait, face focus"
+    },
+    {
+      "id": "c002",
+      "text": "close-up face"
+    },
+    {
+      "id": "c003",
+      "text": "low angle shot, powerful look"
+    },
+    {
+      "id": "c004",
+      "text": "close-up breasts"
+    },
+    {
+      "id": "c005",
+      "text": "close-up butt, behind view"
+    },
+    {
+      "id": "c006",
+      "text": "cowboy shot, thighs up"
+    },
+    {
+      "id": "c007",
+      "text": "extreme close-up pussy, legs spread wide, pussy juice glistening, clit detail"
+    },
+    {
+      "id": "c008",
+      "text": "from between legs looking up, pussy looming overhead, dripping"
+    },
+    {
+      "id": "c009",
+      "text": "top-down view of spread legs, pussy and breasts in one frame"
+    },
+    {
+      "id": "c010",
+      "text": "behind view ass focus, tail lifted up, pussy peeking under ass"
+    },
+    {
+      "id": "c011",
+      "text": "low ground angle, squirt arcing toward camera"
+    },
+    {
+      "id": "c012",
+      "text": "macro clit close-up with vibrator buzzing on it, wet macro detail"
+    },
+    {
+      "id": "c013",
+      "text": "over-shoulder ass shot, face looking back, ass filling foreground"
+    },
+    {
+      "id": "c014",
+      "text": "side profile thrusting pose, body curve silhouette"
+    },
+    {
+      "id": "c015",
+      "text": "mirror reflection shot, front and ass visible at once"
+    },
+    {
+      "id": "c016",
+      "text": "peeking from below bed edge, legs hanging open overhead"
+    },
+    {
+      "id": "c017",
+      "text": "fish-eye lens from crotch distance, legs towering, dramatic porn perspective"
+    },
+    {
+      "id": "c018",
+      "text": "close-up face with squirt-splashed lens, droplets on lens, blurred pussy behind"
+    },
+    {
+      "id": "c019",
+      "text": "clean 85mm portrait lens f/1.8 shallow depth of field, face focus"
+    },
+    {
+      "id": "c020",
+      "text": "clean 35mm editorial lens full-body natural proportions"
+    },
+    {
+      "id": "c021",
+      "text": "clean eye-level close-up intimate portrait"
+    },
+    {
+      "id": "c022",
+      "text": "clean cowboy shot mid-thigh up three-quarter turn"
+    },
+    {
+      "id": "c023",
+      "text": "clean high-angle top-down view looking down"
+    },
+    {
+      "id": "c024",
+      "text": "clean low-angle 24mm powerful monumental look up"
+    },
+    {
+      "id": "c025",
+      "text": "clean side profile silhouette body curve"
+    },
+    {
+      "id": "c026",
+      "text": "clean over-shoulder glance back face and back in frame"
+    },
+    {
+      "id": "c027",
+      "text": "clean doorway framing vertical full-length"
+    },
+    {
+      "id": "c028",
+      "text": "clean window side-light soft diffused portrait"
+    },
+    {
+      "id": "c029",
+      "text": "clean mirror dual-angle front and reflection visible"
+    },
+    {
+      "id": "c030",
+      "text": "clean candid motion mid-stride 85mm"
+    }
+  ],
+  "poses": [
+    {
+      "id": "standing_front",
+      "label": "Standing · full body",
+      "text": "Front-facing neutral standing pose, both feet planted and apart, legs uncrossed, arms relaxed slightly away from the sides, head and both feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_offset",
+      "label": "Standing · staggered feet",
+      "text": "Front-facing standing pose, one foot slightly ahead of the other without crossing, arms relaxed at the sides, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_side",
+      "label": "Standing · side profile",
+      "text": "Strict side profile, head and torso in profile, balanced stance, both feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_side_three_quarter",
+      "label": "Standing · side three-quarter",
+      "text": "Side three-quarter camera, torso angled away from full front, natural weight shift, one arm relaxed, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_front_three_quarter",
+      "label": "Standing · front three-quarter",
+      "text": "Front three-quarter camera, torso slightly turned, gaze toward camera, one foot slightly forward, arms relaxed, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_rear",
+      "label": "Standing · straight rear",
+      "text": "Camera directly behind, shoulders and hips square to the rear, natural balanced stance, both feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_rear_three_quarter",
+      "label": "Standing · rear three-quarter",
+      "text": "Camera behind and slightly to one side, head aligned with torso, weight balanced, both legs and feet visible",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "rear_three_quarter",
+      "label": "Standing · rear look-back",
+      "text": "Camera behind and to one side, head turned naturally over one shoulder toward camera, one arm relaxed, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "portrait_rear_three_quarter",
+      "label": "Portrait · rear look-back",
+      "text": "Tight head-and-upper-body portrait from rear three-quarter view, head turns over one shoulder toward camera",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "walk_forward",
+      "label": "Walking · forward stride",
+      "text": "Full-body walking pose, one foot stepping forward without crossing, natural opposing arm swing, both feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "kneel_upright_open_00003_v1",
+      "label": "Kneeling · upright open 00003",
+      "text": "Centered front-facing kneel, torso upright, both knees grounded and clearly separated, both feet tucked behind and visible, arms relaxed along the outer thighs, both knees and head in frame",
+      "negative": "",
+      "basis": "validated_render",
+      "control": "verified_depth"
+    },
+    {
+      "id": "kneel_front_depth_v1",
+      "label": "Kneeling · hands on thighs",
+      "text": "Centered front-facing wide kneel, both hands resting on top of the thighs, both knees fully in frame, lower legs folded behind",
+      "negative": "",
+      "basis": "validated_render",
+      "control": "text_only"
+    },
+    {
+      "id": "kneel_one_knee",
+      "label": "Kneeling · one knee down",
+      "text": "Side-front camera, one knee grounded and opposite foot planted, torso upright, one hand supported on the raised thigh, both feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "kneel_folded_side",
+      "label": "Kneeling · side folded",
+      "text": "Side three-quarter view, both knees grounded, lower legs folded behind, hips lowered toward heels, torso upright, feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "kneel_hands_behind_head",
+      "label": "Kneeling · hands behind head",
+      "text": "Kneeling with both hands behind the head and elbows angled outward, torso upright",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "low_crouch",
+      "label": "Squat · wide stance",
+      "text": "Full-body front view, low balanced squat, both knees bent and apart, both feet flat and fully in frame, arms relaxed",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "seated",
+      "label": "Seated · edge of seat",
+      "text": "Seated upright at the edge of a seat, hips supported, knees together, hands on knees, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "seated_crossed",
+      "label": "Seated · crossed legs",
+      "text": "Seated upright, one thigh crossing over the other, hands resting together on the upper knee, hips supported by seat, feet in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "seated_side",
+      "label": "Seated · side view",
+      "text": "Side view of a seated figure, hips supported, knees naturally bent",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "seated_floor",
+      "label": "Seated · floor cross-legged",
+      "text": "Seated on the floor, legs crossed in front, torso upright",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "overhead_supine",
+      "label": "Reclining · overhead supine",
+      "text": "Camera directly overhead, lying on the back, head at top of frame and feet at bottom, knees bent and apart, arms alongside the body, whole figure in frame",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "side_recline",
+      "label": "Reclining · side supported",
+      "text": "Lying fully on one side, one leg naturally folded over the other, head supported by one hand, whole figure visible",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "side_recline_front",
+      "label": "Reclining · front three-quarter",
+      "text": "Lying on one side with body supported, camera from front three-quarter, head supported on one hand, one leg folded over the other, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "side_recline_rear",
+      "label": "Reclining · rear three-quarter",
+      "text": "Lying on one side partly turned toward the floor, rear three-quarter camera, legs extend away, head turns toward camera over shoulder",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "side_curl",
+      "label": "Reclining · curled side",
+      "text": "Lying on one side, both knees bent and drawn forward, legs layered naturally, head supported near one arm, side-rear three-quarter framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "prone_lookback",
+      "label": "Reclining · elbow-supported look-back",
+      "text": "Reclining with upper body supported on elbows, lower legs extended, head turned toward the camera over one shoulder",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "recline_hands_behind_head",
+      "label": "Reclining · hands behind head",
+      "text": "Reclined with both hands behind the head, elbows angled outward, torso supported",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "hands_on_hips",
+      "label": "Standing · hands on hips",
+      "text": "Standing with hands on hips and elbows angled outward, full-body framing",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_hand_to_chest",
+      "label": "Standing · hand near upper chest",
+      "text": "Standing upright with one hand raised near the upper chest and the other arm relaxed",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_arms_raised",
+      "label": "Standing · hands raised to hair",
+      "text": "Standing upright with arms raised and hands near the hair",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "standing_side_arms_raised",
+      "label": "Standing · profile hands raised",
+      "text": "Side view, standing upright with arms raised and hands near the hair",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "portrait_hand_near_face",
+      "label": "Portrait · hand near face",
+      "text": "Head-and-shoulders portrait with one hand raised near the face",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "mirror_look",
+      "label": "Portrait · mirror look",
+      "text": "Figure oriented toward a mirror, gaze directed toward the reflection, framing includes the mirror",
+      "negative": "",
+      "basis": "reference_label_draft",
+      "control": "text_only"
+    },
+    {
+      "id": "floor_hand_knee_support",
+      "label": "Floor · hands and knees",
+      "text": "Hands and knees support the body on the floor, head turns to look back, full-body framing",
+      "negative": "",
+      "basis": "archived_prompt_geometry",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_000",
+      "label": "standing with hands on hips, dominant pose, full body",
+      "text": "standing with hands on hips, dominant pose, full body",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_001",
+      "label": "lying on bed on back, legs spread, seductive inviting pose",
+      "text": "lying on bed on back, legs spread, seductive inviting pose",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_002",
+      "label": "on all fours, doggy style position, looking back at viewer",
+      "text": "on all fours, doggy style position, looking back at viewer",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_003",
+      "label": "cowgirl position riding, sitting, bouncing",
+      "text": "cowgirl position riding, sitting, bouncing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_004",
+      "label": "kneeling, blowjob pose, mouth open, looking up at viewer",
+      "text": "kneeling, blowjob pose, mouth open, looking up at viewer",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_005",
+      "label": "masturbating, one hand between legs, other hand on breast, eyes half closed",
+      "text": "masturbating, one hand between legs, other hand on breast, eyes half closed",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_006",
+      "label": "bent over, ass toward viewer, looking back",
+      "text": "bent over, ass toward viewer, looking back",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_007",
+      "label": "sitting with legs spread open, close-up crotch view",
+      "text": "sitting with legs spread open, close-up crotch view",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_008",
+      "label": "standing, pulling panties down, teasing",
+      "text": "standing, pulling panties down, teasing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_009",
+      "label": "shower pose, wet body, water droplets, hands in hair",
+      "text": "shower pose, wet body, water droplets, hands in hair",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_010",
+      "label": "missionary position on bed, legs wrapped",
+      "text": "missionary position on bed, legs wrapped",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_011",
+      "label": "breasts pressed together with hands, huge cleavage close-up",
+      "text": "breasts pressed together with hands, huge cleavage close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_012",
+      "label": "licking lips, finger on mouth, teasing expression",
+      "text": "licking lips, finger on mouth, teasing expression",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_013",
+      "label": "tail wrapped around leg, wings spread wide, powerful succubus pose",
+      "text": "tail wrapped around leg, wings spread wide, powerful succubus pose",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_014",
+      "label": "sleeping in bed, nude under sheets, morning after",
+      "text": "sleeping in bed, nude under sheets, morning after",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_015",
+      "label": "squatting with legs wide open, fingers spreading pussy lips open, squirting jet spraying",
+      "text": "squatting with legs wide open, fingers spreading pussy lips open, squirting jet spraying out, wet thighs glistening",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_016",
+      "label": "standing with legs shaking, mid-squirt, clear juices spraying from pussy, arching back, ",
+      "text": "standing with legs shaking, mid-squirt, clear juices spraying from pussy, arching back, mouth open moaning",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_017",
+      "label": "bent over table ass up high, tail lifted aside, pussy dripping, ass and pussy presented ",
+      "text": "bent over table ass up high, tail lifted aside, pussy dripping, ass and pussy presented to viewer",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_018",
+      "label": "on all fours doggy with back arched deep, one hand reaching back spreading ass cheek, pu",
+      "text": "on all fours doggy with back arched deep, one hand reaching back spreading ass cheek, pussy close",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_019",
+      "label": "missionary legs held behind head, wide open, dripping pussy exposed",
+      "text": "missionary legs held behind head, wide open, dripping pussy exposed",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_020",
+      "label": "reverse cowgirl bouncing, looking back over shoulder, ass bouncing close to camera",
+      "text": "reverse cowgirl bouncing, looking back over shoulder, ass bouncing close to camera",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_021",
+      "label": "cowgirl riding a large dildo machine, bouncing hard, breasts bouncing, head thrown back",
+      "text": "cowgirl riding a large dildo machine, bouncing hard, breasts bouncing, head thrown back",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_022",
+      "label": "kneeling deepthroating a large black dildo, drool dripping, eyes watering, looking up",
+      "text": "kneeling deepthroating a large black dildo, drool dripping, eyes watering, looking up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_023",
+      "label": "riding a Sybian-style fucking machine, legs strapped wide, shaking orgasm",
+      "text": "riding a Sybian-style fucking machine, legs strapped wide, shaking orgasm",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_024",
+      "label": "double penetration with two large toys, one in pussy one in ass, legs wide, demon tail s",
+      "text": "double penetration with two large toys, one in pussy one in ass, legs wide, demon tail still visible curling around leg",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_025",
+      "label": "anal play with jeweled butt plug plus dildo in pussy, bent over, tail still visible abov",
+      "text": "anal play with jeweled butt plug plus dildo in pussy, bent over, tail still visible above plug",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_026",
+      "label": "fisting-deep toy insertion, huge dildo deep inside stretched pussy, juices running down ",
+      "text": "fisting-deep toy insertion, huge dildo deep inside stretched pussy, juices running down thighs",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_027",
+      "label": "tentacle toy wrapped around thigh inserted in pussy, fantasy slime, wet and glossy",
+      "text": "tentacle toy wrapped around thigh inserted in pussy, fantasy slime, wet and glossy",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_028",
+      "label": "using magic vibrator wand pressed hard on clit, other hand squeezing breast, legs twitch",
+      "text": "using magic vibrator wand pressed hard on clit, other hand squeezing breast, legs twitching, squirting",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_029",
+      "label": "remote egg vibrator inside pussy with string, pulling panties aside, shaking, public tea",
+      "text": "remote egg vibrator inside pussy with string, pulling panties aside, shaking, public tease face",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_030",
+      "label": "squirting onto mirror, legs spread on sink, spray hitting mirror, reflection visible",
+      "text": "squirting onto mirror, legs spread on sink, spray hitting mirror, reflection visible",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_031",
+      "label": "shower squirting, water mixing with squirt running down legs, hands on wall ass out",
+      "text": "shower squirting, water mixing with squirt running down legs, hands on wall ass out",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_032",
+      "label": "split-legged bondage spreader bar, tied open, vibrator tied to thigh buzzing on clit, dr",
+      "text": "split-legged bondage spreader bar, tied open, vibrator tied to thigh buzzing on clit, dripping wet",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_033",
+      "label": "upside-down hanging, legs split wide, gravity-defying squirt dripping down belly",
+      "text": "upside-down hanging, legs split wide, gravity-defying squirt dripping down belly",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_034",
+      "label": "creampie leak pose, lying back legs spread, thick cum dripping out of pussy down ass cra",
+      "text": "creampie leak pose, lying back legs spread, thick cum dripping out of pussy down ass crack, sticky thighs",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_035",
+      "label": "bukkake splatter, face and breasts covered in cum, tongue out licking lips, pussy drippi",
+      "text": "bukkake splatter, face and breasts covered in cum, tongue out licking lips, pussy dripping",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_036",
+      "label": "nursing a huge breast milk spray, lactating breasts squirting milk, pussy squirting at s",
+      "text": "nursing a huge breast milk spray, lactating breasts squirting milk, pussy squirting at same time",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_037",
+      "label": "orgy tease, one toy in mouth one in pussy, hands full, eyes rolled back",
+      "text": "orgy tease, one toy in mouth one in pussy, hands full, eyes rolled back",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_038",
+      "label": "close-up pussy pump, suction toy on clit, clit swollen, juices bubbling",
+      "text": "close-up pussy pump, suction toy on clit, clit swollen, juices bubbling",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_039",
+      "label": "edging denial, hands cuffed behind back, tail holding vibrator against pussy, desperate ",
+      "text": "edging denial, hands cuffed behind back, tail holding vibrator against pussy, desperate moaning",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_040",
+      "label": "masturbating with two fingers deep in pussy, thumb on clit, other hand squeezing breast,",
+      "text": "masturbating with two fingers deep in pussy, thumb on clit, other hand squeezing breast, legs spread wide",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_041",
+      "label": "anal fingering masturbation, one finger deep in ass, two fingers in pussy at same time, ",
+      "text": "anal fingering masturbation, one finger deep in ass, two fingers in pussy at same time, legs spread, moaning",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_042",
+      "label": "ass spread open with both hands showing stretched asshole and dripping pussy, bent over ",
+      "text": "ass spread open with both hands showing stretched asshole and dripping pussy, bent over close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_043",
+      "label": "finger deep in ass from behind, other hand rubbing clit fast, squatting, squirting",
+      "text": "finger deep in ass from behind, other hand rubbing clit fast, squatting, squirting",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_044",
+      "label": "anal hook pull, finger hooked inside ass pulling cheek open, pussy gaping dripping",
+      "text": "anal hook pull, finger hooked inside ass pulling cheek open, pussy gaping dripping",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_045",
+      "label": "standing split with one leg up, fingers pumping pussy hard, juices running down wrist",
+      "text": "standing split with one leg up, fingers pumping pussy hard, juices running down wrist",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_046",
+      "label": "true vaginal penetration with one large real veiny cock deep inside pussy, cock base gri",
+      "text": "true vaginal penetration with one large real veiny cock deep inside pussy, cock base gripped by her hand, penetration close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_047",
+      "label": "doggy true penetration, large real cock thrusting deep into pussy from behind, ass jiggl",
+      "text": "doggy true penetration, large real cock thrusting deep into pussy from behind, ass jiggling, her hands gripping sheets",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_048",
+      "label": "missionary true penetration, legs wrapped around faceless lover, real cock buried to the",
+      "text": "missionary true penetration, legs wrapped around faceless lover, real cock buried to the hilt, breasts bouncing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_049",
+      "label": "cowgirl riding a large real cummy cock, cum-covered cock deep inside pussy, bouncing har",
+      "text": "cowgirl riding a large real cummy cock, cum-covered cock deep inside pussy, bouncing hard, cum smearing on thighs",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_050",
+      "label": "reverse cowgirl riding real cock, ass bouncing on lover's lap, cock sliding in and out, ",
+      "text": "reverse cowgirl riding real cock, ass bouncing on lover's lap, cock sliding in and out, looking back moaning",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_051",
+      "label": "standing carry penetration, held up against wall, legs wrapped, real cock deep inside, a",
+      "text": "standing carry penetration, held up against wall, legs wrapped, real cock deep inside, arms around lover's neck",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_052",
+      "label": "prone bone, lying face down ass up, real cock grinding deep from behind, tail curled asi",
+      "text": "prone bone, lying face down ass up, real cock grinding deep from behind, tail curled aside",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_053",
+      "label": "spooning penetration from behind in bed, slow deep thrust, hand on breast, cum leaking a",
+      "text": "spooning penetration from behind in bed, slow deep thrust, hand on breast, cum leaking around cock base",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_054",
+      "label": "deep anal penetration with one large real cock fully inside ass, ass stretched wide, pus",
+      "text": "deep anal penetration with one large real cock fully inside ass, ass stretched wide, pussy dripping untouched",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_055",
+      "label": "anal doggy, bent over with real cock buried in ass, back arched, tongue out",
+      "text": "anal doggy, bent over with real cock buried in ass, back arched, tongue out",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_056",
+      "label": "blowjob plus vaginal fingering, sucking large real cock while her own fingers pump pussy",
+      "text": "blowjob plus vaginal fingering, sucking large real cock while her own fingers pump pussy, drool and squirt",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_057",
+      "label": "titjob with real cock between huge breasts, cock head near mouth, precum dripping, cum s",
+      "text": "titjob with real cock between huge breasts, cock head near mouth, precum dripping, cum spray on face",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_058",
+      "label": "double penetration with two large real cocks, one cock deep in pussy and one cock deep i",
+      "text": "double penetration with two large real cocks, one cock deep in pussy and one cock deep in ass at same time, legs held wide open, demon tail still visible curling above",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_059",
+      "label": "double vaginal penetration with two real cocks stretching pussy side by side, juices spr",
+      "text": "double vaginal penetration with two real cocks stretching pussy side by side, juices spraying around cocks",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_060",
+      "label": "riding one cummy cock in pussy while sucking a second cummy cock, cum smeared on face an",
+      "text": "riding one cummy cock in pussy while sucking a second cummy cock, cum smeared on face and thighs, eyes rolled back",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_061",
+      "label": "airtight sandwich, one real cock in pussy from front and one real cock in ass from behin",
+      "text": "airtight sandwich, one real cock in pussy from front and one real cock in ass from behind, lifted between two lovers",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_062",
+      "label": "double blowjob and pussy toy, one real cock in mouth one real cock in pussy, hands gripp",
+      "text": "double blowjob and pussy toy, one real cock in mouth one real cock in pussy, hands gripping both bases",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_063",
+      "label": "gaping creampie double load, two cocks just pulled out, cum pouring from gaping pussy an",
+      "text": "gaping creampie double load, two cocks just pulled out, cum pouring from gaping pussy and stretched ass at once",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_064",
+      "label": "DP squirt explosion, two cocks pounding pussy and ass, massive squirt jet spraying over ",
+      "text": "DP squirt explosion, two cocks pounding pussy and ass, massive squirt jet spraying over both cocks",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_065",
+      "label": "clean - lying on side hourglass silhouette, bottom leg straight top knee bent forward, p",
+      "text": "clean - lying on side hourglass silhouette, bottom leg straight top knee bent forward, propped on forearm hand on hip, looking at viewer, intimate bedroom portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_066",
+      "label": "clean - lying on back on rumpled bed, lower back arched ribcage lifted, legs extended to",
+      "text": "clean - lying on back on rumpled bed, lower back arched ribcage lifted, legs extended toes pointed, one arm in hair other near collarbone, overhead three-quarter view",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_067",
+      "label": "clean - lying on stomach propped on elbows, lower legs bent up ankles crossed, looking b",
+      "text": "clean - lying on stomach propped on elbows, lower legs bent up ankles crossed, looking back over shoulder at viewer, low mattress-level angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_068",
+      "label": "clean - sitting on bed edge leaning back shoulders resting on mattress, knees bent feet ",
+      "text": "clean - sitting on bed edge leaning back shoulders resting on mattress, knees bent feet on floor, hands in hair, side profile",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_069",
+      "label": "clean - kneeling upright center of bed wrapped loosely in white sheet, one bare shoulder",
+      "text": "clean - kneeling upright center of bed wrapped loosely in white sheet, one bare shoulder forward, head tilted, intimate portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_070",
+      "label": "clean - lying diagonally across bed corner head and shoulders hanging off edge, hair cas",
+      "text": "clean - lying diagonally across bed corner head and shoulders hanging off edge, hair cascading down, arms overhead, artistic low side shot",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_071",
+      "label": "clean - reclining against pillows one leg stretched one knee bent up, hand on knee other",
+      "text": "clean - reclining against pillows one leg stretched one knee bent up, hand on knee other near collarbone, warm window light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_072",
+      "label": "clean - bird's-eye top-down on white sheets, body diagonal curve arms overhead wrists cr",
+      "text": "clean - bird's-eye top-down on white sheets, body diagonal curve arms overhead wrists crossed, hair fanned on pillow",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_073",
+      "label": "clean - morning stretch on side arms overhead toes pointed, spine curved back sheet on h",
+      "text": "clean - morning stretch on side arms overhead toes pointed, spine curved back sheet on hip, soft backlight",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_074",
+      "label": "clean - curled on side on dark satin sheets knees drawn up, top arm along waist bottom h",
+      "text": "clean - curled on side on dark satin sheets knees drawn up, top arm along waist bottom hand under cheek, close-up eyes",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_075",
+      "label": "clean - standing contrapposto S-curve 45 degrees to camera, weight on back hip front kne",
+      "text": "clean - standing contrapposto S-curve 45 degrees to camera, weight on back hip front knee bent in, hand on thigh other near collarbone, full-body",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_076",
+      "label": "clean - leaning one shoulder against plaster wall hips angled away, ankles crossed front",
+      "text": "clean - leaning one shoulder against plaster wall hips angled away, ankles crossed front shoulder dropped, looking toward window, medium-full shot",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_077",
+      "label": "clean - standing back to camera showing spine curve, weight on one hip, looking back ove",
+      "text": "clean - standing back to camera showing spine curve, weight on one hip, looking back over shoulder in profile, soft rim light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_078",
+      "label": "clean - standing in doorframe hip against frame one arm overhead gripping top, other han",
+      "text": "clean - standing in doorframe hip against frame one arm overhead gripping top, other hand on lower back, vertical full-length",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_079",
+      "label": "clean - standing beside sunlit window holding sheer curtain near collarbone, cheek leani",
+      "text": "clean - standing beside sunlit window holding sheer curtain near collarbone, cheek leaning into diffused light, shallow depth of field",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_080",
+      "label": "clean - back flat against wall one knee bent foot flat against wall behind, arms relaxed",
+      "text": "clean - back flat against wall one knee bent foot flat against wall behind, arms relaxed chin down eye contact, full-length editorial",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_081",
+      "label": "clean - facing sunlit wall forearms resting on surface, lower back arched weight on one ",
+      "text": "clean - facing sunlit wall forearms resting on surface, lower back arched weight on one hip, head turned in profile, warm side light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_082",
+      "label": "clean - standing three-quarter turn both hands in hair elbows out, ribs lifted hip poppe",
+      "text": "clean - standing three-quarter turn both hands in hair elbows out, ribs lifted hip popped, cowboy shot mid-thigh up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_083",
+      "label": "clean - mid-stride walking away twisting back to glance over shoulder, hand brushing hip",
+      "text": "clean - mid-stride walking away twisting back to glance over shoulder, hand brushing hip, candid 85mm portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_084",
+      "label": "clean - leaning back into corner of two walls one knee bent forward, hands behind agains",
+      "text": "clean - leaning back into corner of two walls one knee bent forward, hands behind against wall, chiaroscuro shadow across collarbone",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_085",
+      "label": "clean - sitting backward straddling wooden chair chest against backrest, forearms stacke",
+      "text": "clean - sitting backward straddling wooden chair chest against backrest, forearms stacked chin on hands, calm eye contact",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_086",
+      "label": "clean - reclining diagonally across velvet armchair hip tucked in corner, one leg to flo",
+      "text": "clean - reclining diagonally across velvet armchair hip tucked in corner, one leg to floor toes pointed other knee up, arm draped over armrest",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_087",
+      "label": "clean - perched on front edge of low bench legs crossed at knee, leaning forward elbows ",
+      "text": "clean - perched on front edge of low bench legs crossed at knee, leaning forward elbows on knee, three-quarter angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_088",
+      "label": "clean - curled sideways in oversized armchair back against armrest knees drawn up, head ",
+      "text": "clean - curled sideways in oversized armchair back against armrest knees drawn up, head back on cushion hand trailing down calf",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_089",
+      "label": "clean - sitting sideways in leather armchair legs draped over armrest, back against oppo",
+      "text": "clean - sitting sideways in leather armchair legs draped over armrest, back against opposite armrest hand behind head",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_090",
+      "label": "clean - reclining on velvet chaise lower back arched one knee up foot planted other leg ",
+      "text": "clean - reclining on velvet chaise lower back arched one knee up foot planted other leg long, head back on scrolled end",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_091",
+      "label": "clean - seated upright on wooden stool knees left torso twisted right to camera, hand gr",
+      "text": "clean - seated upright on wooden stool knees left torso twisted right to camera, hand gripping stool edge, elongated neck",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_092",
+      "label": "clean - kneeling on sofa leaning forward elbows on armrest chin in hand, lower back curv",
+      "text": "clean - kneeling on sofa leaning forward elbows on armrest chin in hand, lower back curved, soft backlight",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_093",
+      "label": "clean - sitting low on round ottoman leaning back on one arm other hand trailing along a",
+      "text": "clean - sitting low on round ottoman leaning back on one arm other hand trailing along ankle, diagonal full-body",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_094",
+      "label": "clean - kneeling upright on rug hips shifted to side, one hand in hair other on hip, hea",
+      "text": "clean - kneeling upright on rug hips shifted to side, one hand in hair other on hip, head tilted, three-quarter shot",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_095",
+      "label": "clean - seated on floor mermaid pose weight on one hip legs folded to side, leaning on o",
+      "text": "clean - seated on floor mermaid pose weight on one hip legs folded to side, leaning on one arm other draped over knee, elongated neck",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_096",
+      "label": "clean - on hands and knees arms straight shoulders down lower back arched, head turned t",
+      "text": "clean - on hands and knees arms straight shoulders down lower back arched, head turned to camera calm expression, floor-level view",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_097",
+      "label": "clean - sitting on floor knees to chest one arm around shins other behind for balance, c",
+      "text": "clean - sitting on floor knees to chest one arm around shins other behind for balance, chin toward light, candid framing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_098",
+      "label": "clean - kneeling back on heels torso leaning back palms on floor behind, chest lifted he",
+      "text": "clean - kneeling back on heels torso leaning back palms on floor behind, chest lifted head tilted back, side light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_099",
+      "label": "clean - kneeling on one knee other foot planted front, torso sideways forearm across rai",
+      "text": "clean - kneeling on one knee other foot planted front, torso sideways forearm across raised knee other hand along neck, editorial portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_100",
+      "label": "clean - half-propped on one forearm on rug hips sideways bottom leg bent back top leg lo",
+      "text": "clean - half-propped on one forearm on rug hips sideways bottom leg bent back top leg long, chin on free hand, floor eye-line",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_101",
+      "label": "clean - seated on floor leaning back on hands one knee up foot flat other leg diagonal, ",
+      "text": "clean - seated on floor leaning back on hands one knee up foot flat other leg diagonal, shoulders back confident gaze",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_102",
+      "label": "clean - stretched on back in sunbeam on wooden floor arm across forehead shading eyes, k",
+      "text": "clean - stretched on back in sunbeam on wooden floor arm across forehead shading eyes, knees bent to side, window-blind shadows",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_103",
+      "label": "clean - seated at vintage vanity mirror three-quarters away looking at reflection, hand ",
+      "text": "clean - seated at vintage vanity mirror three-quarters away looking at reflection, hand brushing hair behind ear, back and mirrored face visible",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_104",
+      "label": "clean - standing beside tall floor mirror shoulder against frame gazing into reflection,",
+      "text": "clean - standing beside tall floor mirror shoulder against frame gazing into reflection, side profile and front reflection, soft bedroom light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_105",
+      "label": "clean - reclining in clawfoot tub milky water head back on rim, one knee above waterline",
+      "text": "clean - reclining in clawfoot tub milky water head back on rim, one knee above waterline hand on tub edge, steam diffused window light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_106",
+      "label": "clean - perched sideways on empty tub rim legs tucked inside, leaning forward hands on p",
+      "text": "clean - perched sideways on empty tub rim legs tucked inside, leaning forward hands on porcelain, overhead skylight",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_107",
+      "label": "clean - standing behind translucent silk drape backlit by window hands pressing sheer fa",
+      "text": "clean - standing behind translucent silk drape backlit by window hands pressing sheer fabric, soft silhouette curves, dreamy high-contrast",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_108",
+      "label": "clean - seated on bed edge wearing unbuttoned oversized white shirt one sleeve off shoul",
+      "text": "clean - seated on bed edge wearing unbuttoned oversized white shirt one sleeve off shoulder knees drawn up hands in hem, candid boudoir",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_109",
+      "label": "clean - reclining diagonally down carpeted stairs weight on elbow one leg down one knee ",
+      "text": "clean - reclining diagonally down carpeted stairs weight on elbow one leg down one knee bent, head back against banister, architectural framing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_110",
+      "label": "clean - lying on back across leather daybed hips lifted slight bridge shoulders and heel",
+      "text": "clean - lying on back across leather daybed hips lifted slight bridge shoulders and heels grounded, arms overhead gripping headboard, side rim-light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_111",
+      "label": "clean - standing S-curve beside window venetian blind shadows striped across face and to",
+      "text": "clean - standing S-curve beside window venetian blind shadows striped across face and torso, hand touching slats, film-noir mood",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_112",
+      "label": "clean - standing contrapposto twist crimson silk billowing behind shoulders, arm extende",
+      "text": "clean - standing contrapposto twist crimson silk billowing behind shoulders, arm extended following fabric, frozen high-shutter editorial",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_113",
+      "label": "clean - extreme low floor angle 24mm looking up, standing tall one leg forward hands on ",
+      "text": "clean - extreme low floor angle 24mm looking up, standing tall one leg forward hands on hips chin down powerful eye contact, monumental framing",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_114",
+      "label": "clean - high overhead spiral staircase descent pausing mid-step hand on railing torso tw",
+      "text": "clean - high overhead spiral staircase descent pausing mid-step hand on railing torso twisted looking up, sweeping geometry",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_115",
+      "label": "clean - standing against rain-streaked glass at night forehead and palm on glass, warm c",
+      "text": "clean - standing against rain-streaked glass at night forehead and palm on glass, warm candlelight catching droplets, cinematic bokeh",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_116",
+      "label": "clean - kneeling in profile in black studio single warm spotlight on spine shoulder chee",
+      "text": "clean - kneeling in profile in black studio single warm spotlight on spine shoulder cheek rest in shadow, fine-art sculpture",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_117",
+      "label": "clean - reclining backward over sofa armrest torso arching down hair sweeping floor one ",
+      "text": "clean - reclining backward over sofa armrest torso arching down hair sweeping floor one arm dangling, baroque painting composition",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_118",
+      "label": "clean - standing between two angled mirrors layered reflections hands clasped behind nec",
+      "text": "clean - standing between two angled mirrors layered reflections hands clasped behind neck looking sideways, high-fashion editorial",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_119",
+      "label": "clean - lying half-submerged in shallow black reflecting pool diagonal ripples arm behin",
+      "text": "clean - lying half-submerged in shallow black reflecting pool diagonal ripples arm behind head, mirror reflection twilight blue-hour",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_120",
+      "label": "clean - standing under stone archway golden hour balletic arch one leg back on tiptoe ar",
+      "text": "clean - standing under stone archway golden hour balletic arch one leg back on tiptoe arms overhead, backlit glowing hair halo",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_121",
+      "label": "clean - lying on stomach on dark velvet low close-up near head chin on crossed wrists, a",
+      "text": "clean - lying on stomach on dark velvet low close-up near head chin on crossed wrists, arched back crossed ankles receding in bokeh",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_122",
+      "label": "clean sexy rear - standing back three-quarters to camera weight on right hip, left knee ",
+      "text": "clean sexy rear - standing back three-quarters to camera weight on right hip, left knee bent torso twisting to look over shoulder, medium-full",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_123",
+      "label": "clean sexy rear - lying on stomach on bed propped on forearms lower back arched hips lif",
+      "text": "clean sexy rear - lying on stomach on bed propped on forearms lower back arched hips lifted, lower legs bent up ankles crossed, low rear-three-quarter mattress height",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_124",
+      "label": "clean sexy rear - kneeling on bed facing away knees apart hands on thighs, pelvis tilted",
+      "text": "clean sexy rear - kneeling on bed facing away knees apart hands on thighs, pelvis tilted back pronounced spinal arch, head tilted to side, warm side-light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_125",
+      "label": "clean sexy rear - facing wall palms flat at shoulder height leaning forward hips back to",
+      "text": "clean sexy rear - facing wall palms flat at shoulder height leaning forward hips back to camera, one heel lifted glancing over shoulder, 50mm portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_126",
+      "label": "clean sexy rear - walking up wooden stairs shot from below pausing on tiptoe hand on ban",
+      "text": "clean sexy rear - walking up wooden stairs shot from below pausing on tiptoe hand on banister, head turned back to lens, candid editorial",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_127",
+      "label": "clean sexy rear - on hands and knees low rear-diagonal back arched one knee forward, loo",
+      "text": "clean sexy rear - on hands and knees low rear-diagonal back arched one knee forward, looking back over shoulder, soft rim light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_128",
+      "label": "clean sexy rear - kneeling on floor beside bed torso and crossed forearms on mattress ed",
+      "text": "clean sexy rear - kneeling on floor beside bed torso and crossed forearms on mattress edge, hips to camera head turned sideways on arms, low-key light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_129",
+      "label": "clean sexy rear - climbing out of pool shot from behind at water level hands on stone ed",
+      "text": "clean sexy rear - climbing out of pool shot from behind at water level hands on stone edge pressing up, back arched golden-hour, shallow depth of field",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_130",
+      "label": "clean sexy rear - standing in doorway facing away one shoulder against frame opposite hi",
+      "text": "clean sexy rear - standing in doorway facing away one shoulder against frame opposite hip popped into light, hand holding frame, natural backlight",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_131",
+      "label": "clean sexy rear - lying on side back three-quarters to lens bottom leg straight top leg ",
+      "text": "clean sexy rear - lying on side back three-quarters to lens bottom leg straight top leg bent forward, hand on outer thigh, intimate close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_132",
+      "label": "clean sexy rear - standing back to camera in front of tall window hands on low windowsil",
+      "text": "clean sexy rear - standing back to camera in front of tall window hands on low windowsill leaning forward slightly, strong backlight tracing spine",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_133",
+      "label": "clean sexy rear - lying on stomach on rug high rear-overhead legs apart one knee bent si",
+      "text": "clean sexy rear - lying on stomach on rug high rear-overhead legs apart one knee bent side, propped on elbow other hand in hair, diffused daylight",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_134",
+      "label": "anal fingering - lying on back knees bent feet flat legs spread, one hand gripping behin",
+      "text": "anal fingering - lying on back knees bent feet flat legs spread, one hand gripping behind thigh to hold legs open, other hand reaching under buttocks with single middle finger extended fingertip just past anal rim knuckle-deep in rear hole near tail base, vagina empty untouched, head tilted back eyes closed moaning, overhead three-quarter close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_135",
+      "label": "anal fingering - lying on back soles together knees fallen open butterfly, one hand rest",
+      "text": "anal fingering - lying on back soles together knees fallen open butterfly, one hand resting on knee holding legs open, other hand with single finger extended knuckle-deep in rear anal hole, vagina empty, looking down at own hand, top-down view",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_136",
+      "label": "anal fingering - lying on side bottom leg straight top knee bent forward, top hand gripp",
+      "text": "anal fingering - lying on side bottom leg straight top knee bent forward, top hand gripping mattress for balance, lower hand reaching behind between cheeks with fingertip inside rear anal hole above vagina, vagina empty, face half-buried in pillow eyes half-closed, rear three-quarter close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_137",
+      "label": "anal fingering - on all fours doggy ass high knees wide back gently arched, one hand fla",
+      "text": "anal fingering - on all fours doggy ass high knees wide back gently arched, one hand flat on sheets under shoulder supporting weight, free arm bent elbow flared out sideways forearm angled back to buttock wrist straight, single finger inserted deep up to second knuckle knuckles pressed against rim finger disappearing inside anus, pussy below untouched, head turned sideways cheek near sheets eyes closed, low rear mattress-level angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_138",
+      "label": "anal fingering - kneeling upright facing away knees apart, one hand gripping thigh for b",
+      "text": "anal fingering - kneeling upright facing away knees apart, one hand gripping thigh for balance, fingering arm bent with elbow flared out to the side at hip height forearm angled straight down to buttock wrist straight, single finger inserted deep up to second knuckle knuckles pressed against rim finger disappearing inside anus, vagina empty below, head bowed forward hair falling, high rear close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_139",
+      "label": "anal fingering - standing bent over at waist knees soft legs spread, one hand gripping s",
+      "text": "anal fingering - standing bent over at waist knees soft legs spread, one hand gripping shin for support, fingering arm hanging with elbow slightly bent out to the side hand reaching back between cheeks wrist straight, single finger inserted deep up to second knuckle knuckles against rim finger disappearing inside rear anal hole, pussy hanging below untouched, head hanging relaxed looking at floor, rear view",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_140",
+      "label": "anal fingering - squatting low feet flat knees wide back straight supported, one hand gr",
+      "text": "anal fingering - squatting low feet flat knees wide back straight supported, one hand gripping knee for balance, other hand curled under with single finger extended knuckle-deep in rear anal hole, vagina empty in front, head tilted back mouth open eyes closed moaning, low front angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_141",
+      "label": "anal fingering - sitting on edge of bed feet flat legs spread, one hand gripping mattres",
+      "text": "anal fingering - sitting on edge of bed feet flat legs spread, one hand gripping mattress edge behind for support, other hand curled under buttocks fingertip past anal rim in rear hole, vagina empty, looking down at lap, eye-level medium close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_142",
+      "label": "anal fingering - lying face down hips raised on pillow knees wide prone, arms folded und",
+      "text": "anal fingering - lying face down hips raised on pillow knees wide prone, arms folded under forehead supporting upper body, one hand slipped under with fingertip just inside rear anal hole from behind, pussy untouched, face resting sideways on arms eyes closed, low rear angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_143",
+      "label": "anal fingering - lying on back knees drawn up toward chest, one hand gripping behind thi",
+      "text": "anal fingering - lying on back knees drawn up toward chest, one hand gripping behind thigh holding legs, other hand free reaching under to rear anal hole fingertip knuckle-deep, vagina empty, eyes closed head back moaning, overhead angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_144",
+      "label": "anal fingering - sitting straddling sturdy chair feet on floor legs wide, one hand gripp",
+      "text": "anal fingering - sitting straddling sturdy chair feet on floor legs wide, one hand gripping chair arm for balance, other hand slipped under buttocks single finger in rear anal hole, front pussy empty, head resting back on chair eyes half-closed",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_145",
+      "label": "anal fingering - kneeling on bed chest lowered forehead resting on mattress, weight on s",
+      "text": "anal fingering - kneeling on bed chest lowered forehead resting on mattress, weight on shoulders, one arm folded under forehead, free hand reaching under buttocks fingertip inside rear anal hole, vagina unfingered, eyes closed, low front-side angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_146",
+      "label": "anal fingering - extreme macro close-up of rear anal rim with single fingertip just insi",
+      "text": "anal fingering - extreme macro close-up of rear anal rim with single fingertip just inside stretching it snug, vaginal opening nearby empty and unfingered, single clean hand only short nails others curled, face out of frame, detailed skin texture",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_147",
+      "label": "anal fingering - kneeling low over reflective floor forehead bowed down, one hand flat o",
+      "text": "anal fingering - kneeling low over reflective floor forehead bowed down, one hand flat on floor supporting, other hand from below fingertip knuckle-deep in rear anal hole, vagina empty, watching own reflection, overhead spotlight mirror showing insertion",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_148",
+      "label": "anal fingering - standing leaning shoulder against wall one knee bent foot flat on floor",
+      "text": "anal fingering - standing leaning shoulder against wall one knee bent foot flat on floor for balance, top hand resting on wall, lower hand curled under fingertip in rear anal hole, vagina empty, forehead leaning on wall eyes closed, medium shot",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_149",
+      "label": "anal fingering - reclining on chaise head supported on cushion, one hand gripping chaise",
+      "text": "anal fingering - reclining on chaise head supported on cushion, one hand gripping chaise edge, other hand slipped between buttocks fingertip in rear anal hole, vagina empty, head tilted back over cushion eyes closed, shot from foot of lounge",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_150",
+      "label": "anal fingering - standing facing wall forearms braced on wall hips back, weight stable o",
+      "text": "anal fingering - standing facing wall forearms braced on wall hips back, weight stable on both feet, free arm bent elbow flared sideways forearm angled back to buttock wrist straight, single finger inserted deep up to second knuckle knuckles against rim finger disappearing inside rear anal hole, pussy below untouched, cheek near wall looking down, rear portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_151",
+      "label": "anal fingering - lying on stomach on rug chin resting on folded arms, legs relaxed apart",
+      "text": "anal fingering - lying on stomach on rug chin resting on folded arms, legs relaxed apart one knee softly bent, one hand slipped under hip fingertip just inside rear anal hole, vagina untouched, eyes half-closed, high rear-overhead angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_152",
+      "label": "anal fingering - kneeling on floor beside bed torso resting fully on mattress edge full ",
+      "text": "anal fingering - kneeling on floor beside bed torso resting fully on mattress edge full weight supported, both forearms flat relaxed, one hand slipped under fingertip in rear anal hole from below, vagina empty, cheek resting on arms eyes closed",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_153",
+      "label": "anal fingering - standing on stairs on both feet stable one hand on railing, free arm be",
+      "text": "anal fingering - standing on stairs on both feet stable one hand on railing, free arm bent elbow out to the side forearm angled back to buttock wrist straight, single finger inserted deep up to second knuckle knuckles against rim finger disappearing inside rear anal hole, vagina untouched, looking at steps ahead not camera, shot from below rear editorial",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_154",
+      "label": "anal fingering - on hands and knees stable base back flat natural arch, head lowered bet",
+      "text": "anal fingering - on hands and knees stable base back flat natural arch, head lowered between shoulders looking at floor, one hand planted under shoulder, free arm bent elbow flared out sideways forearm angled straight back to buttock wrist straight, single finger inserted deep up to second knuckle knuckles against rim finger disappearing inside rear anal hole, pussy empty below, low rear-diagonal rim light",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_155",
+      "label": "anal fingering both holes - lying on back knees bent head thrown back on pillow mouth op",
+      "text": "anal fingering both holes - lying on back knees bent head thrown back on pillow mouth open eyes rolled back, one hand's single finger inserted deep up to second knuckle into rear anal hole finger disappearing inside plus other hand's two fingers deep in front vaginal hole simultaneously, both holes filled, close-up",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_156",
+      "label": "anal fingering - sitting sideways in armchair fully supported back against armrest legs ",
+      "text": "anal fingering - sitting sideways in armchair fully supported back against armrest legs relaxed over armrest, head resting on armrest, one hand slipped under fingertip in rear anal hole from side, vagina empty, eyes half-closed boudoir angle",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    },
+    {
+      "id": "backup_157",
+      "label": "anal fingering - standing back three-quarters stable feet apart, one arm relaxed at side",
+      "text": "anal fingering - standing back three-quarters stable feet apart, one arm relaxed at side, fingering arm bent behind back with elbow flared out to the side forearm angled down to buttock wrist straight, single finger inserted deep up to second knuckle knuckles pressed against rim finger disappearing inside rear anal hole, pussy untouched, head in profile gazing sideways past camera not into lens, medium-full rear portrait",
+      "negative": "",
+      "basis": "perchance_backup",
+      "control": "text_only"
+    }
+  ],
+  "verified_depth": {
+    "id": "kneel_upright_open_00003_v1",
+    "camera": "front_kneel",
+    "checkpoint": "nudeFashionV1Krea2_v10_full_bf16.safetensors",
+    "identity": "lilithcanon-krea2-v1-pilot.safetensors",
+    "identity_strength": 0.65
+  }
+}

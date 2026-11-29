@@ -203,9 +203,11 @@ def build_paragraph_semantic_content(
 ) -> dict[str, Any]:
     blocks: list[dict[str, Any]] = []
     for index, row in enumerate(source_rows):
+        block_type = str(row.get("block_type") or ("title" if index == 0 else "paragraph"))
         blocks.append({
             "block_id": str(row.get("paragraph_id") or f"P{index + 1}"),
-            "type": "title" if index == 0 else "paragraph",
+            "type": block_type,
+            **({"level": int(row.get("heading_level") or 1)} if block_type == "heading" else {}),
             "text": str(row["text"]),
         })
     content: dict[str, Any] = {

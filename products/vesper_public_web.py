@@ -138,7 +138,7 @@ def _message(payload, *, text=None):
             data = base64.b64decode(str(row.get("content_b64") or ""), validate=True)
         except ValueError as exc:
             raise PublicWebInputError("invalid attachment bytes") from exc
-        if not 0 < len(data) <= 2 * 1024 * 1024:
+        if not 0 < len(data) <= 10 * 1024 * 1024:
             raise PublicWebInputError("attachment must be between 1 byte and 2 MiB")
         filename = str(row.get("filename") or row.get("file_name") or "")
         mime_type = str(row.get("mime_type") or "application/octet-stream")
@@ -152,7 +152,7 @@ def _message(payload, *, text=None):
     return {"message": str(payload.get("message") or "") if text is None else str(text),
             "client_message_id": event, "attachments": converted,
             "incarnation_hint": hint or None,
-            "contact_update": _normalize_contact(payload.get("contact"))["contact"] if "contact" in payload else None,
+            **({"contact_update": _normalize_contact(payload["contact"])["contact"]} if "contact" in payload else {}),
             "intake_context": _normalize_context(payload.get("intake_context")),
             "intake_contract": INTAKE_CONTRACT,
             "product_context_changed": payload.get("product_context_changed") is True}
@@ -223,4 +223,72 @@ def accept_voice(payload, token):
                      ("provider", "audio_sha256", "audio_bytes", "mime_type")}
     result = web.post_message(cid, _message(payload, text=transcription["text"]),
                               state_root=STATE_ROOT, trusted_voice_context=voice_context)
-    return {"state": "completed", "receipt": result["receipt"], "authority_created": False}
+    return {
+        "state": "completed",
+        "receipt": result["receipt"],
+        "transcript": transcription["text"],
+        "authority_created": False,
+    }
+
+def renew_session(cid, token):
+    """Rotate an unexpired authenticated public session credential.
+
+    The original session, conversation ID and commercial case remain intact.
+    A valid existing credential is mandatory. This is NOT lost-token recovery.
+    """
+    if not isinstance(token, str) or not token or len(token) > 256:
+        raise PublicWebAccessError("website session token required")
+
+    with web._session_lock(STATE_ROOT, cid):
+        try:
+            session = web.load_session(cid, state_root=STATE_ROOT)
+        except (web.VesperWebChatError, OSError, ValueError) as exc:
+            raise PublicWebAccessError(
+                "website session unavailable"
+            ) from exc
+
+        expiry = session.get("public_web_token_expires_at")
+        if (isinstance(expiry, bool)
+                or not isinstance(expiry, (int, float))
+                or expiry <= time.time()):
+            raise PublicWebAccessError("website session expired")
+
+        supplied_hash = hashlib.sha256(token.encode()).hexdigest()
+        stored_hash = str(session.get("public_web_token_sha256") or "")
+
+        if not hmac.compare_digest(supplied_hash, stored_hash):
+            raise PublicWebAccessError("website session token refused")
+
+        previous_messages = len(session.get("messages") or [])
+        previous_case = session.get("canonical_case_id")
+
+        new_token = secrets.token_urlsafe(32)
+        session["public_web_token_sha256"] = hashlib.sha256(
+            new_token.encode()
+        ).hexdigest()
+        session["public_web_token_expires_at"] = (
+            int(time.time()) + PUBLIC_SESSION_TTL_SECONDS
+        )
+
+        session["session_fingerprint"] = web._fingerprint({
+            key: value
+            for key, value in session.items()
+            if key != "session_fingerprint"
+        })
+
+        web._write_json(web._session_path(STATE_ROOT, cid), session)
+
+        if (len(session.get("messages") or []) != previous_messages
+                or session.get("canonical_case_id") != previous_case):
+            raise RuntimeError("session continuity invariant failed")
+
+    return {
+        "session": {
+            "conversation_id": cid,
+            "session_token": new_token,
+            "expires_at": session["public_web_token_expires_at"],
+        },
+        "authority_created": False,
+        "recovery_performed": False,
+    }
+

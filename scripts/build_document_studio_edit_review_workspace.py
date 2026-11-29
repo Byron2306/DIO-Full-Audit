@@ -12,13 +12,13 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN = ROOT / "acceptance_runs/68-product-sellability-20261027/DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261106_V2"
-JOB = RUN / "document_studio/CUSTOMER-DSE-20261106-V2"
+RUN = ROOT / "acceptance_runs/68-product-sellability-20261027/DOCUMENT_STUDIO_EDIT_CUSTOMER_EXECUTION_20261105_V5"
+JOB = RUN / "document_studio/CUSTOMER-DSE-20261105-V5"
 TEMPLATE = JOB / "TECHNICAL_EDIT_REVIEW_TEMPLATE.csv"
 LEDGER = JOB / "CHANGE_LEDGER.csv"
 WORKSPACE = RUN / "DOCUMENT_STUDIO_EDIT_TECHNICAL_REVIEW.html"
 RECEIPT = RUN / "DOCUMENT_STUDIO_EDIT_TECHNICAL_REVIEW_RECEIPT.json"
-PACK = JOB / "CUSTOMER-DSE-20261106-V2_DOCUMENT_STUDIO_REVIEW_PACK.zip"
+PACK = JOB / "CUSTOMER-DSE-20261105-V5_DOCUMENT_STUDIO_REVIEW_PACK.zip"
 
 
 def sha_bytes(value: bytes) -> str:
@@ -90,7 +90,7 @@ def main() -> int:
 <style>:root{color-scheme:light;--ink:#25322e;--muted:#5d6b65;--line:#cbd5cf;--gold:#a66a27;--wash:#f3f6f4;--warn:#fff5e8}*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;max-width:1180px;margin:30px auto;padding:0 18px;color:var(--ink)}h1,h2,h3{line-height:1.2}a{color:#075d71}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.notice,.tools,.paragraph{border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}.notice{background:var(--warn);border-left:5px solid var(--gold)}.tools{background:var(--wash);position:sticky;top:0;z-index:2}.tools label{display:inline-grid;gap:4px;margin:6px 12px 6px 0}.tools input,.tools select,.paragraph select,.paragraph textarea{font:inherit;padding:8px;border:1px solid #98aaa2;border-radius:5px;max-width:100%}.paragraph header{display:flex;align-items:center;justify-content:space-between}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pair section{min-width:0}.pair blockquote{white-space:pre-wrap;background:var(--wash);padding:12px;border-left:3px solid #517e72;margin:0}.paragraph label{display:grid;gap:5px;margin:12px 0}.paragraph textarea{width:100%;min-height:80px}.provider{color:var(--muted)}button,.file-label{font:600 15px system-ui;padding:10px 14px;margin:6px 8px 6px 0;background:#075d71;color:#fff;border:0;border-radius:5px;cursor:pointer;display:inline-block}.status{font-weight:650;min-height:1.5em}.paragraph[hidden]{display:none!important}code{overflow-wrap:anywhere}@media(max-width:740px){.pair{grid-template-columns:1fr}.tools{position:static}}</style>
 <main><p>DOCUMENT STUDIO EDIT · TECHNICAL REVIEW</p><h1>Paragraph-level editor handoff</h1>
 <div class="notice"><strong>Human review required.</strong> Compare each exact source paragraph with its local-model draft. Record accept, revise or hold and include a rationale where required. This workspace does not verify editor credentials or editorial correctness, apply edits to the delivered document, approve the client copy, or authorize release.</div>
-<p>Run <strong>CUSTOMER-DSE-20261106-V2</strong> · 8 source-bound paragraphs. The current review copy remains held for a qualified technical editor and separate client approval.</p>
+<p>Run <strong>CUSTOMER-DSE-20261105-V5</strong> · 8 source-bound paragraphs. The current review copy remains held for a qualified technical editor and separate client approval.</p>
 <section class="tools" aria-label="Technical editor review controls"><h2>Review controls</h2><label>Find paragraph or text <input id="search" type="search" autocomplete="off"></label><label><input id="pending-only" type="checkbox"> Show incomplete decisions only</label>
 <p id="progress" class="status" role="status" aria-live="polite"></p><label>Editor name <input id="editor-name" autocomplete="name"></label><label>Role <input id="editor-role"></label><label>Qualification reference <input id="qualification"></label><label>Review date/time <input id="reviewed-at" type="datetime-local"></label><br>
 <button id="save-draft" type="button">Save review draft JSON</button><label class="file-label">Resume matching draft <input id="load-draft" type="file" accept="application/json,.json"></label><button id="download-csv" type="button">Download completed review CSV</button><p id="message" role="status" aria-live="polite"></p>

@@ -26,9 +26,9 @@ def verify_outlook_identity(request: Mapping[str, Any]) -> dict[str, Any]:
     sender = str(request.get("sender") or "").strip().lower()
     if not sender:
         raise OutlookIdentityError("Outlook identity requires a sender address.")
-    if request.get("shared_mailbox") and not request.get("operator_id"):
-        raise OutlookIdentityError("Shared Outlook mailbox binding requires an identified operator.")
     token = str(request.get("session_token") or "")
+    if request.get("shared_mailbox") and not request.get("operator_id") and not token:
+        raise OutlookIdentityError("Shared Outlook mailbox binding requires a signed customer session or identified operator.")
     if token:
         try:
             raw, supplied = token.rsplit(".", 1)

@@ -237,6 +237,8 @@ class MS10ControlDeckHandler(ControlDeckHandler):
                 "currency": invoice["currency"],
                 "lead_id": invoice["lineage"].get("lead_id"),
                 "job_id": invoice["lineage"].get("job_id"),
+                "case_id": invoice["lineage"].get("case_id"),
+                "quote_id": invoice["lineage"].get("quote_id"),
             },
             invoice["lineage"].get("job_id") or invoice["lineage"].get("lead_id"),
         )
@@ -281,6 +283,8 @@ class MS10ControlDeckHandler(ControlDeckHandler):
                 "lead_id": invoice["lineage"].get("lead_id"),
                 "job_id": invoice["lineage"].get("job_id"),
                 "order_id": invoice["lineage"].get("order_id"),
+                "case_id": invoice["lineage"].get("case_id"),
+                "quote_id": invoice["lineage"].get("quote_id"),
                 "product": "dio_invoice",
             },
             ROOT / "state" / "mail_intents",

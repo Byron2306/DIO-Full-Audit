@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import argparse
 import hashlib
 import html
 import json
@@ -36,12 +37,18 @@ def page_text(pdf: Path, page: int) -> str:
 
 
 def main() -> int:
-    if OUT.exists() and any(OUT.iterdir()):
-        raise ValueError(f"output directory must be new or empty: {OUT}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT,
+                        help="new review output folder; existing non-empty folders are never overwritten")
+    args = parser.parse_args()
+    output = args.output if args.output.is_absolute() else ROOT / args.output
+    output = output.resolve()
+    if output.exists() and any(output.iterdir()):
+        raise ValueError(f"output directory must be new or empty: {output}")
     alignment = json.loads(ALIGNMENT.read_text(encoding="utf-8"))
     corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
     documents = corpus.get("documents") or []
-    OUT.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     grade_receipts = []
     grade_html_links = []
 
@@ -106,14 +113,14 @@ def main() -> int:
         if len(seen_question_ids) != 5:
             raise ValueError(f"Grade {grade}: expected 5 unique exam questions")
 
-        csv_path = OUT / f"GRADE_{grade:02d}_CAPS_SOURCE_EXCERPTS.csv"
+        csv_path = output / f"GRADE_{grade:02d}_CAPS_SOURCE_EXCERPTS.csv"
         fields = list(rows[0])
         with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()
             writer.writerows(rows)
 
-        html_path = OUT / f"GRADE_{grade:02d}_CAPS_SOURCE_REVIEW.html"
+        html_path = output / f"GRADE_{grade:02d}_CAPS_SOURCE_REVIEW.html"
         cards = []
         for row in rows:
             cards.append(
@@ -153,7 +160,7 @@ def main() -> int:
             f" · <a href='{html.escape(csv_path.name)}'>CSV excerpts</a></li>"
         )
 
-    index = OUT / "index.html"
+    index = output / "index.html"
     index.write_text(
         "<!doctype html><html lang='en-ZA'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
         "<title>HOMS randomized exam CAPS source reviews</title><style>body{font:17px/1.55 system-ui;max-width:800px;margin:3rem auto;padding:0 1rem;color:#18212b}"
@@ -177,8 +184,8 @@ def main() -> int:
         "classroom_release_authorized": False,
         "full_caps_coverage_claim": "NONE",
     }
-    dump_json(OUT / "CAPS_SOURCE_EXCERPT_REVIEW_MANIFEST.json", manifest)
-    print(json.dumps({"output": OUT.relative_to(ROOT).as_posix(), "grades": manifest["grade_count"],
+    dump_json(output / "CAPS_SOURCE_EXCERPT_REVIEW_MANIFEST.json", manifest)
+    print(json.dumps({"output": output.relative_to(ROOT).as_posix(), "grades": manifest["grade_count"],
                       "questions": manifest["question_count"], "source_page_excerpts": manifest["question_page_excerpt_count"],
                       "educator_review": manifest["independent_educator_review"], "release": False}, indent=2))
     return 0
